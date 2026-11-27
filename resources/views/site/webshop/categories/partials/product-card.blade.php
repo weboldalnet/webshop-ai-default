@@ -16,7 +16,7 @@
     $wsElso = (bool) ($wsElsoKartya ?? false);
 @endphp
 <div class="card ws-product-card h-100 shadow-sm position-relative">
-    @if(($ws['site_product_prices_visible'] ?? 'true') === 'true' && $product->sale_price && $product->discount_percentage > 0)
+    @if(\Weboldalnet\WebshopAiDefault\Support\WebshopPriceVisibility::visible($product) && $product->sale_price && $product->discount_percentage > 0)
         <div class="ws-product-sale-badge badge badge-danger position-absolute">
             -{{ $product->discount_percentage }}%
         </div>
@@ -24,7 +24,7 @@
     @if(\Weboldalnet\WebshopAiDefault\Services\Webshop\WebshopSettingsService::getBool('admin_product_labels_enabled') && $product->label)
         <div class="ws-product-label-badge badge position-absolute"
              style="background-color: {{ $product->label->bg_color }}; color: {{ $product->label->text_color }};
-                    top: {{ (($ws['site_product_prices_visible'] ?? 'true') === 'true' && $product->sale_price && $product->discount_percentage > 0) ? '45px' : '10px' }};">
+                    top: {{ (\Weboldalnet\WebshopAiDefault\Support\WebshopPriceVisibility::visible($product) && $product->sale_price && $product->discount_percentage > 0) ? '45px' : '10px' }};">
             {{ $product->label->name }}
         </div>
     @endif
@@ -38,6 +38,8 @@
             <i class="fa fa-image text-dark opacity-25 fs-30"></i>
         @endif
     </a>
+    {{-- jelvények (Catalog\WebshopBadges, 2026-11-27), pl. „2 munkanap”, „Népszerű”; jelvény nélkül semmi --}}
+    @include('site.webshop.partials.product-badges', ['product' => $product, 'wsBadgeContext' => 'card'])
     <div class="card-body d-flex py-3 flex-column">
         @if(($ws['product_secondary_name_enabled'] ?? 'false') === 'true' && $product->secondary_name)
             <h5 class="ws-product-card-title sec-title font-weight-bold mb-0">
@@ -141,6 +143,8 @@
                 'priceWrapClass' => 'mr-2',
             ])
 
+            {{-- bemutató módban (HB 3) nincs kosár és összehasonlítás --}}
+            @if(\Weboldalnet\WebshopAiDefault\Support\WebshopShopMode::selling())
             <div class="ws-product-card-actions ws-nowrap">
                 @if(($ws['site_product_compare_enabled'] ?? 'false') === 'true')
                     <button type="button" class="btn btn-sm btn-outline-info js-add-to-compare" data-id="{{ $product->id }}" title="{{ __('webshop::product.actions.compare') }}">
@@ -163,6 +167,7 @@
                     </button>
                 @endif
             </div>
+            @endif
         </div>
     </div>
 </div>

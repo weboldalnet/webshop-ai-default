@@ -5,6 +5,9 @@ namespace Weboldalnet\WebshopAiDefault\Services\Webshop;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
+use Weboldalnet\WebshopAiDefault\Events\WebshopOrderCreated;
+use Weboldalnet\WebshopAiDefault\Extensions\WebshopRules;
+use Weboldalnet\WebshopAiDefault\Mail\WebshopAdminOrderMail;
 use Weboldalnet\WebshopAiDefault\Mail\WebshopOrderMail;
 use Weboldalnet\WebshopAiDefault\Models\WebshopOrder;
 use Weboldalnet\WebshopAiDefault\Models\WebshopOrderItem;
@@ -12,6 +15,7 @@ use Weboldalnet\WebshopAiDefault\Services\Webshop\WebshopCouponService;
 use Weboldalnet\WebshopAiDefault\Services\Webshop\WebshopStockService;
 use Weboldalnet\WebshopAiDefault\Services\Webshop\Commerce\WebshopCommerceService;
 use Weboldalnet\WebshopAiDefault\Support\WebshopConnection;
+use Weboldalnet\WebshopAiDefault\Support\WebshopVisitSource;
 
 class WebshopCheckoutService
 {
@@ -58,6 +62,17 @@ class WebshopCheckoutService
             if ($guarded) {
                 WebshopOrder::whereKey($order->id)->update(['confirmation_mail_sent_at' => null]);
             }
+
+            return;
+        }
+
+        // Értesítés az adminnak (2026-11-27): ugyanakkor és ugyanúgy egyszer, mint a vásárló visszaigazolása
+        if ($recipients = WebshopAdminOrderMail::recipients()) {
+            try {
+                Mail::to($recipients)->locale(config('app.locale', 'hu'))->send(new WebshopAdminOrderMail($order));
+            } catch (\Throwable $e) {
+                Log::error('Admin rendelés-értesítő hiba: ' . $e->getMessage(), ['order_id' => $order->id]);
+            }
         }
     }
 
@@ -68,13 +83,8 @@ class WebshopCheckoutService
      */
     public function process(array $data, array $cartItems): array
     {
-        return WebshopConnection::db()->transaction(function () use ($data, $cartItems) {
-            // Szerver oldalon újraszámolt összeg (sosem kliensből)
-            $itemsTotal = 0;
-            foreach ($cartItems as $item) {
-                $itemsTotal += $item['quantity'] * $item['price'];
-            }
-
+        $result = WebshopConnection::db()->transaction(function () use ($data, $cartItems) {
+            // Az összegeket a szerver számolja (sosem kliensből): lent, a WebshopTotalsService-szel
             $billingData = null;
             if (WebshopSettingsService::getBool('site_checkout_billing_enabled')) {
                 if (!empty($data['billing_same_as_shipping'])) {
@@ -127,33 +137,21 @@ class WebshopCheckoutService
                 $initialShippingStatus = $shippingMethod ? WebshopOrder::SHIPPING_STATUS_PENDING : WebshopOrder::SHIPPING_STATUS_NOT_REQUIRED;
             }
 
-            // Szállítási díj: a providertől kérdezzük, szintén szerver oldalon.
-            // Korábban ez sehol nem történt meg, így a díj sosem került a végösszegbe.
-            $shippingCost = WebshopCommerceService::calculateShippingCost($shippingMethod, $itemsTotal);
-
-            // Utánvét-felár. A pénztár összesítője ugyanebből a beállításból
-            // dolgozik, így a vásárlónak kiírt és a ténylegesen felszámított
-            // összeg nem térhet el. Alapból 0, tehát felár nélkül semmi nem változik.
-            $codFee = ($paymentMethod === self::PAYMENT_METHOD_COD)
-                ? (float) WebshopSettingsService::get('site_checkout_payment_cod_fee', 0)
-                : 0.0;
-
             /*
-               Kuponkedvezmény. Ugyanazt a szolgáltatást hívjuk, mint a pénztár
-               összesítője, ezért a kiírt és a felszámított kedvezmény nem tud
-               elcsúszni egymástól – ez az utánvét-felárnál korábban valós hiba volt.
+               Az összesítő EGY helyen számol (WebshopTotalsService, 2026-11-27): szállítási díj a providertől,
+               utánvét-felár a beállításból, kuponkedvezmény, a projekt és a modulok módosító sorai, végül a fizetési
+               mód kedvezménye / felára. A pénztár összesítője (AJAX) ugyanezt a hívást használja, így a vásárlónak
+               kiírt és a ténylegesen felszámított összeg nem térhet el.
 
-               A kedvezmény a TERMÉKEKRE vonatkozik, ezért a szállítási díjat és az
-               utánvét-felárat nem csökkenti. A kupon modul garantálja, hogy a
-               kedvezmény sosem nagyobb az érintett termékösszegnél, így a végösszeg
-               nem mehet negatívba.
+               A kuponkedvezmény a TERMÉKEKRE vonatkozik, a szállítási díjat és az utánvét-felárat nem csökkenti;
+               a kupon modul garantálja, hogy nem nagyobb az érintett termékösszegnél.
             */
             $couponResult = WebshopCouponService::currentResult();
-            $couponDiscount = ($couponResult && $couponResult['success'])
-                ? (float) $couponResult['discount']
-                : 0.0;
-
-            $totalPrice = $itemsTotal + $shippingCost + $codFee - $couponDiscount;
+            $totals = WebshopTotalsService::forCart($cartItems, $shippingMethod, $paymentMethod, $couponResult, is_array($shippingData) ? $shippingData : null);
+            $shippingCost = $totals['shipping'];
+            $codFee = WebshopTotalsService::amountOf($totals, WebshopTotalsService::LINE_COD);
+            $couponDiscount = -WebshopTotalsService::amountOf($totals, WebshopTotalsService::LINE_COUPON);
+            $totalPrice = $totals['total'];
 
             $order = WebshopOrder::create([
                 'order_number' => $this->generateOrderNumber(),
@@ -179,6 +177,12 @@ class WebshopCheckoutService
                 // A pénztár nyelve: ezen a nyelven megy a levél, a számla és a fizetési oldal. Régi sémánál
                 // (a migráció előtt) kimarad, hogy a rendelés akkor is létrejöjjön.
                 ...(WebshopConnection::schema()->hasColumn('public.webshop_orders', 'locale') ? ['locale' => app()->getLocale()] : []),
+                // Honnan érkezett a vásárló (a munkamenet első érkezése) — a statisztikához; régi sémánál üres
+                ...WebshopVisitSource::orderAttributes(),
+                // A szállításon, utánvéten és kuponon túli módosító sorok (pl. kártyás −5%); régi sémánál kimarad
+                ...(WebshopOrder::supportsAdjustments() ? ['adjustments' => WebshopTotalsService::extraLines($totals) ?: null] : []),
+                // A szabályok és modulok adata (pl. az átvétel helye és ideje); régi sémánál kimarad
+                ...(WebshopOrder::supportsExtraData() ? ['extra_data' => WebshopRules::orderExtraData($data, $cartItems) ?: null] : []),
                 'note' => $data['note'] ?? null,
                 // A pénztárban kitöltött kérdőív kérdés-válasz párjai
                 'qa_data' => WebshopCheckoutQaService::buildOrderQaData($data),
@@ -208,6 +212,10 @@ class WebshopCheckoutService
                     'total_price' => $item['quantity'] * $item['price'],
                     // A rendeléskori súly rögzítése (a futárszolgálati címkéhez kell)
                     'weight' => $item['weight'] ?? null,
+                    // A soronkénti termékmezők pillanatképe (pl. felirat a tortára); régi sémánál kimarad
+                    ...(!empty($item['options']) && WebshopOrderItem::supportsOptions() ? ['options' => $item['options']] : []),
+                    // A tétel áfakulcsa a leadáskor (a termékéé, különben a bolt alapértéke); régi sémánál kimarad
+                    ...(WebshopOrderItem::supportsVatKey() ? ['vat_key' => WebshopOrderItem::vatKeyFor($item['product_id'] ?? null)] : []),
                 ]);
             }
 
@@ -220,6 +228,11 @@ class WebshopCheckoutService
                kerül – a rendelés sem jön létre, a vásárló érthető üzenetet kap.
             */
             $order->load('items');
+
+            // A szabályok és modulok foglalása a tranzakcióban (pl. átvételi nap kapacitása, zárolással). Egy
+            // WebshopCheckoutException a teljes rendelést visszagörgeti, és a vásárló az üzenetét látja.
+            WebshopRules::onOrderCreating($order, $data, $cartItems);
+
             WebshopStockService::reserve($order);
 
             // Commerce-core flow indítása ajánlatkérési módban nem szükséges
@@ -249,6 +262,11 @@ class WebshopCheckoutService
 
             return ['order' => $order, 'commerceResult' => $commerceResult];
         });
+
+        // a tranzakció lezárása után: a projekt és a modulok figyelhetik (CRM, saját értesítés)
+        event(new WebshopOrderCreated($result['order']->loadMissing('items')));
+
+        return $result;
     }
 
     private function generateOrderNumber(): string

@@ -47,6 +47,7 @@
                             @if($item->sec_name)
                                 <br><span class="font-weight-light fs-14">{{ $item->sec_name }}</span>
                             @endif
+                            @include('site.webshop.partials.line-options', ['wsLineOptions' => $item->options ?? []])
                         </td>
                         @if($showPrices && $order->total_price > 0)
                             <td class="text-right align-middle ws-nowrap">{{ WsFormat::money($item->unit_price) }}</td>
@@ -94,6 +95,13 @@
                             <span class="font-weight-bold">{{ WsFormat::money($wsBreakdown['cod']) }}</span>
                         </div>
                     @endif
+
+                    @foreach($wsBreakdown['adjustments'] as $wsAdjustment)
+                        <div class="d-flex justify-content-between py-2 border-top">
+                            <span>{{ $wsAdjustment['label'] }}</span>
+                            <span class="font-weight-bold @if($wsAdjustment['amount'] < 0) text-success @endif">{{ $wsAdjustment['amount'] < 0 ? '-' : '' }}{{ WsFormat::money(abs($wsAdjustment['amount'])) }}</span>
+                        </div>
+                    @endforeach
 
                     @if($wsBreakdown['other'] > 0)
                         <div class="d-flex justify-content-between py-2 border-top">

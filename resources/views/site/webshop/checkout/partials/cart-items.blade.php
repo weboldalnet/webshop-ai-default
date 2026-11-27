@@ -16,10 +16,11 @@
                     <div class="mb-3 pb-3 border-bottom ws-checkout-item-box">
                         <div class="d-flex align-items-center ws-checkout-item" data-id="{{ $productId }}">
                             {{-- A kép és a név a termékoldalra visz, ÚJ lapon: a vásárló ne veszítse el a
-                                 félig kitöltött pénztár-űrlapot. A `rel="noopener"` kötelező kísérő. --}}
+                                 félig kitöltött pénztár-űrlapot. A `rel="noopener"` kötelező kísérő. A kosároldalon
+                                 (DJ 8, $wsItemLinkNewTab = false) nincs űrlap, ott ugyanazon a lapon nyílik. --}}
                             @php($wsItemUrl = WsUrl::productById((int) $productId))
                             <div class="mr-3" style="width: 80px; height: 80px;">
-                                <a @if($wsItemUrl) href="{{ $wsItemUrl }}" target="_blank" rel="noopener" @endif
+                                <a @if($wsItemUrl) href="{{ $wsItemUrl }}" @if($wsItemLinkNewTab ?? true) target="_blank" rel="noopener" @endif @endif
                                    class="d-block ws-checkout-item-link" aria-label="{{ $item['name'] }}">
                                     @if($item['image'])
                                         <img src="{{ $item['image_thumb'] ?? $item['image'] }}" class="rounded border" style="width: 80px; height: 80px; object-fit: cover">
@@ -31,13 +32,14 @@
 
                             <div class="flex-grow-1">
                                 <h5 class="fs-16 font-weight-bold mb-1">
-                                    <a @if($wsItemUrl) href="{{ $wsItemUrl }}" target="_blank" rel="noopener" @endif
+                                    <a @if($wsItemUrl) href="{{ $wsItemUrl }}" @if($wsItemLinkNewTab ?? true) target="_blank" rel="noopener" @endif @endif
                                        class="ws-checkout-item-link">{{ $item['name'] }}</a>
                                     @if($item['sec_name'])
                                         @if(!$wsPricesVisible) <br> @endif
                                         <span class="font-weight-light fs-14">{{ $item['sec_name'] }}</span>
                                     @endif
                                 </h5>
+                                @include('site.webshop.partials.line-options', ['wsLineOptions' => $item['options'] ?? []])
 
                                 @if($wsPricesVisible)
                                     <div class="text-muted small lh-12">{{ __('webshop::checkout.cart.unit_price', ['price' => WsFormat::money($item['price'])]) }}</div>

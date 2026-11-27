@@ -22,6 +22,13 @@ class WebshopAiDefaultServiceProvider extends ServiceProvider
 {
     public function boot()
     {
+        // Bemutató mód (HB 3): a kosár / pénztár / fiók útvonalai 404. A HTTP-kernelen át, mert a kernel kéréskor a saját
+        // csoportjaival felülírja a router csoportjait (a router->pushMiddlewareToGroup elveszne).
+        $wsKernel = $this->app->make(\Illuminate\Contracts\Http\Kernel::class);
+        if (method_exists($wsKernel, 'appendMiddlewareToGroup')) {
+            $wsKernel->appendMiddlewareToGroup('web', \Weboldalnet\WebshopAiDefault\Http\Middleware\ShowcaseGate::class);
+        }
+
         // Commerce-core event listenerek regisztrálása, ha a commerce-core elérhető
         if (class_exists(\Weboldalnet\CommerceCore\Events\PaymentSucceeded::class)) {
             Event::listen(\Weboldalnet\CommerceCore\Events\PaymentSucceeded::class, HandlePaymentSucceeded::class);
@@ -168,6 +175,17 @@ class WebshopAiDefaultServiceProvider extends ServiceProvider
                     'hourly'
                 );
             }
+
+            // az akció utolsó napja után az akciós ár törlése (HB 1)
+            if ($expire = config('webshop.schedule.expire_sales')) {
+                $frequency(
+                    $schedule->command('webshop:expire-sales')
+                        ->withoutOverlapping(30)
+                        ->when(fn () => WebshopSettingsService::getBool('product_sale_end_enabled')),
+                    $expire,
+                    'daily'
+                );
+            }
         });
     }
 
@@ -207,12 +225,37 @@ class WebshopAiDefaultServiceProvider extends ServiceProvider
 
     public function register()
     {
+        // A beállítások statikus gyorsítótára a PHP-folyamaté, nem az alkalmazásé: új app-példány (pl. a következő teszt)
+        // ne örökölje az előző beállításait — különben egy teszt bekapcsolt modulja (pickup_enabled) a következő teszt
+        // indulásakor is bekapcsoltnak látszik, bár az adatbázis-tranzakció már visszagördült.
+        \Weboldalnet\WebshopAiDefault\Services\Webshop\WebshopSettingsService::clearCache();
+
         $this->mergeConfigFrom(__DIR__.'/../config/webshop.php', 'webshop');
+
+        /*
+           A mergeConfigFrom csak a felső szintű kulcsokat olvasztja: egy régebben publikált config/webshop.php `url_words`
+           és `schedule` tömbje egészben felülírná a csomagét, és az újonnan érkező kulcsok (pl. url_words.sales / cart,
+           schedule.expire_sales) csendben kiesnének. Ezt a kettőt mélyen olvasztjuk; a projekt értékei nyernek (üres
+           ütemezés = kikapcsolva marad).
+        */
+        if (!($this->app instanceof \Illuminate\Contracts\Foundation\CachesConfiguration && $this->app->configurationIsCached())) {
+            $packageConfig = require __DIR__.'/../config/webshop.php';
+            foreach (['url_words', 'schedule'] as $deepKey) {
+                $this->app['config']->set("webshop.{$deepKey}", array_replace_recursive(
+                    (array) ($packageConfig[$deepKey] ?? []),
+                    (array) $this->app['config']->get("webshop.{$deepKey}", [])
+                ));
+            }
+        }
 
         $this->commands([
             InstallArticlesCommand::class,
             GenerateMerchantFeeds::class,
             CancelUnpaidOrders::class,
+            // a projekt webshop-bővítési szolgáltatója (app/Providers/WebshopServiceProvider.php)
+            \Weboldalnet\WebshopAiDefault\Console\Commands\InstallWebshopExtensions::class,
+            // a lejárt akciók megszüntetése (HB 1)
+            \Weboldalnet\WebshopAiDefault\Console\Commands\ExpireSales::class,
         ]);
 
         $this->commands([

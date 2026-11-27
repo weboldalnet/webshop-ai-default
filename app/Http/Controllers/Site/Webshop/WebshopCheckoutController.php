@@ -2,6 +2,10 @@
 
 namespace Weboldalnet\WebshopAiDefault\Http\Controllers\Site\Webshop;
 
+use Weboldalnet\WebshopAiDefault\Checkout\WebshopCheckoutContext;
+use Weboldalnet\WebshopAiDefault\Checkout\WebshopCheckoutSections;
+use Weboldalnet\WebshopAiDefault\Exceptions\WebshopCheckoutException;
+use Weboldalnet\WebshopAiDefault\Extensions\WebshopRules;
 use Weboldalnet\WebshopAiDefault\Helpers\WebshopUrl;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
@@ -15,6 +19,7 @@ use Weboldalnet\WebshopAiDefault\Services\Webshop\WebshopStockService;
 use Weboldalnet\WebshopAiDefault\Services\Webshop\WebshopCheckoutService;
 use Weboldalnet\WebshopAiDefault\Services\Webshop\WebshopContentService;
 use Weboldalnet\WebshopAiDefault\Services\Webshop\WebshopSettingsService;
+use Weboldalnet\WebshopAiDefault\Services\Webshop\WebshopTotalsService;
 use Weboldalnet\WebshopAiDefault\Services\Webshop\WebshopUserService;
 use Weboldalnet\WebshopAiDefault\Services\Webshop\Commerce\WebshopCommerceService;
 
@@ -49,7 +54,8 @@ class WebshopCheckoutController extends Controller
         $onSitePaymentEnabled = false;
         if (!$isQuoteMode) {
             $paymentMethods = WebshopCommerceService::getAvailablePaymentMethods();
-            $shippingMethods = WebshopCommerceService::getAvailableShippingMethods();
+            // a kosárra szűrt lista: a webshop-szabályok elvehetnek módot (pl. „ballonos víz csak saját kiszállítással”)
+            $shippingMethods = WebshopCommerceService::getCheckoutShippingMethods($items);
             $onSitePaymentEnabled = WebshopSettingsService::getBool('site_checkout_payment_on_site_enabled')
                 && WebshopSettingsService::getBool('site_checkout_payment_options_enabled')
                 && WebshopSettingsService::getBool('site_checkout_shipping_pickup_enabled');
@@ -63,10 +69,15 @@ class WebshopCheckoutController extends Controller
         // (WebshopCheckoutService), tehát a kiírt és a felszámított díj nem térhet el.
         $shippingRates = [];
         foreach (array_keys($shippingMethods) as $code) {
-            $shippingRates[$code] = WebshopCommerceService::calculateShippingCost($code, $cartTotal);
+            $shippingRates[$code] = WebshopCommerceService::calculateShippingCost($code, $cartTotal, 'HUF', $items);
         }
 
+        // a pénztár szakaszai (WebshopCheckoutSections): a projekt és a modulok cserélhetik, bővíthetik
+        $checkoutContext = WebshopCheckoutContext::make($items);
+
         return view('site.webshop.checkout.index', [
+            'checkoutLayout' => WebshopCheckoutSections::layout($checkoutContext),
+            'checkoutSteps' => WebshopCheckoutSections::steps($checkoutContext),
             'items' => $items,
             'total' => $cartTotal,
             'shippingRates' => $shippingRates,
@@ -81,7 +92,7 @@ class WebshopCheckoutController extends Controller
             // Provider-független: a GLS és a FoxPost is ide tartozik.
             'parcelShopCodes' => WebshopCommerceService::getParcelShopMethodCodes(),
             // Csoportosított szállítási módok: előbb a kézbesítés módja, azon belül a futárszolgálat
-            'shippingGroups' => WebshopCommerceService::getAvailableShippingMethodsGrouped(),
+            'shippingGroups' => WebshopCommerceService::getAvailableShippingMethodsGrouped($items),
             'glsParcelShopCode' => config('commerce-gls.parcel_shop_code'),
             'glsCountry' => config('commerce-gls.country', 'hu'),
             'foxpostCode' => config('commerce-foxpost.provider_code'),
@@ -122,82 +133,18 @@ class WebshopCheckoutController extends Controller
             $request->merge(['email' => $commerceUser->email]);
         }
 
-        $checkoutMode = WebshopSettingsService::get('site_checkout_mode', 'order');
-        $isQuoteMode = $checkoutMode === WebshopOrder::TYPE_QUOTE;
+        /*
+           A validáció a pénztár látható szakaszaiból jön (WebshopCheckoutSection::rules, 2026-11-27): személyes adatok,
+           szállítási mód és cím, számlázás, fizetés, hozzájárulások. Egy kivett vagy elrejtett szakasz mezői így nem
+           kötelezők, egy projektoldali szakasz pedig a saját szabályait hozza.
+        */
+        [$rules, $messages] = WebshopCheckoutSections::validation($request, WebshopCheckoutContext::make($items));
+        $request->validate($rules, $messages);
 
-        $rules = [
-            'name' => 'required|string|max:255',
-            'email' => 'required|email|max:255',
-        ];
-
-        if (WebshopSettingsService::getBool('site_checkout_phone_enabled')) $rules['phone'] = 'required|string|max:20';
-        if (WebshopSettingsService::getBool('site_checkout_company_enabled')) $rules['company'] = 'required|string|max:255';
-        if (WebshopSettingsService::getBool('site_checkout_tax_number_enabled')) $rules['tax_number'] = 'required|string|max:20';
-
-        if (WebshopSettingsService::getBool('site_checkout_billing_enabled')) {
-            $isPickup = $request->input('shipping_method') === 'pickup';
-            if ($isPickup) {
-                // Személyes átvétel esetén a számlázási adatok kötelezőek
-                $rules['billing.name'] = 'required|string|max:255';
-                $rules['billing.zip'] = 'required|string|max:10';
-                $rules['billing.city'] = 'required|string|max:100';
-                $rules['billing.address'] = 'required|string|max:255';
-                $request->merge(['billing_same_as_shipping' => null]);
-            } else {
-                if (!$request->has('billing_same_as_shipping')) {
-                    $rules['billing.name'] = 'required|string|max:255';
-                    $rules['billing.zip'] = 'required|string|max:10';
-                    $rules['billing.city'] = 'required|string|max:100';
-                    $rules['billing.address'] = 'required|string|max:255';
-                }
-            }
+        // A projekt szabályai (WebshopRule::validateCheckout), pl. „legalább 3 ballon rendelésenként”
+        if ($ruleErrors = WebshopRules::checkoutErrors($request->all(), $items)) {
+            return back()->withInput()->withErrors($ruleErrors);
         }
-
-        if (WebshopSettingsService::getBool('site_checkout_shipping_enabled')) {
-            // Csomagpontos szállításnál sincs saját szállítási cím – a csomag az
-            // átvevőpontra megy, azt a választó tölti ki.
-            $isPickup = $request->input('shipping_method') === 'pickup'
-                || WebshopCommerceService::isParcelShopMethod($request->input('shipping_method'));
-            if (!$isPickup) {
-                $rules['shipping.zip'] = 'required|string|max:10';
-                $rules['shipping.city'] = 'required|string|max:100';
-                $rules['shipping.address'] = 'required|string|max:255';
-            }
-        }
-
-        if (!$isQuoteMode) {
-            $availablePaymentMethods = array_keys(WebshopCommerceService::getAvailablePaymentMethods());
-            $availableShippingMethods = array_keys(WebshopCommerceService::getAvailableShippingMethods());
-
-            // "Fizetés a helyszínen" engedélyezése, ha be van kapcsolva és pickup szállítás érkezett
-            $onSiteEnabled = WebshopSettingsService::getBool('site_checkout_payment_on_site_enabled')
-                && WebshopSettingsService::getBool('site_checkout_payment_options_enabled')
-                && WebshopSettingsService::getBool('site_checkout_shipping_pickup_enabled')
-                && $request->input('shipping_method') === 'pickup';
-            if ($onSiteEnabled && !in_array('on_site', $availablePaymentMethods)) {
-                $availablePaymentMethods[] = 'on_site';
-            }
-
-            $rules['payment_method'] = 'required|string|in:' . implode(',', $availablePaymentMethods);
-            if (!empty($availableShippingMethods)) {
-                $rules['shipping_method'] = 'nullable|string|in:' . implode(',', $availableShippingMethods);
-            }
-
-            // Csomagpontos szállításnál kötelező a kiválasztott átvevőpont azonosítója,
-            // e nélkül a futárszolgálati címke nem generálható.
-            if (WebshopCommerceService::isParcelShopMethod($request->input('shipping_method'))) {
-                $rules['shipping.parcel_shop_id'] = 'required|string|max:64';
-            }
-        }
-
-        if (($wsTos = WebshopSettingsService::getBool('site_checkout_tos_enabled')) && !$request->boolean('accept_tos')) {
-            return back()->withInput()->withErrors(['accept_tos' => __('webshop::checkout.messages.accept_tos')]);
-        }
-        if (($wsPrivacy = WebshopSettingsService::getBool('site_checkout_privacy_enabled')) && !$request->boolean('accept_privacy')) {
-            return back()->withInput()->withErrors(['accept_privacy' => __('webshop::checkout.messages.accept_privacy')]);
-        }
-
-        $request->validate($rules);
 
         /*
            A kupont a rendelés LÉTREHOZÁSA ELŐTT értékeljük ki újra.
@@ -283,6 +230,9 @@ class WebshopCheckoutController extends Controller
             WebshopCheckoutService::sendConfirmationMail($order);
 
             return redirect()->to(WebshopUrl::route('site.webshop.checkout.success', $order))->with('success', __('webshop::checkout.messages.order_placed'));
+        } catch (WebshopCheckoutException $e) {
+            // szabályból / modulból: a rendelés visszagörgetve, a vásárló a konkrét okot látja (pl. betelt a nap)
+            return back()->withInput()->withErrors([$e->field() => $e->getMessage()]);
         } catch (\Throwable $e) {
             Log::error('Checkout hiba: ' . $e->getMessage());
             return back()->withInput()->with('error', __('webshop::checkout.messages.order_failed'));
@@ -369,6 +319,28 @@ class WebshopCheckoutController extends Controller
 
         $order->refresh();
         return view('site.webshop.checkout.payment-result', compact('order'));
+    }
+
+    /**
+     * A pénztár összesítője a választott szállítási és fizetési móddal (AJAX, 2026-11-27).
+     *
+     * Ugyanazt számolja, amit a rendelés mentése (WebshopTotalsService::forCart), így a kiírt és a felszámított
+     * összeg nem térhet el. Csak a ténylegesen választható módokkal számol: egy kézzel összerakott kérés ne kapjon
+     * kedvezményt egy kikapcsolt fizetési módra.
+     */
+    public function summary(Request $request)
+    {
+        $shippingMethod = (string) $request->input('shipping_method', '');
+        $paymentMethod = (string) $request->input('payment_method', '');
+
+        $cart = WebshopCartService::getContent();
+        $shippingMethod = array_key_exists($shippingMethod, WebshopCommerceService::getCheckoutShippingMethods($cart)) ? $shippingMethod : null;
+        $paymentMethods = array_merge(array_keys(WebshopCommerceService::getAvailablePaymentMethods()), ['on_site']);
+        $paymentMethod = in_array($paymentMethod, $paymentMethods, true) ? $paymentMethod : null;
+
+        $shippingData = array_filter((array) $request->input('shipping', []), fn ($value) => is_string($value) && $value !== '') ?: null;
+
+        return response()->json(WebshopTotalsService::forCart($cart, $shippingMethod, $paymentMethod, null, $shippingData));
     }
 
     /**

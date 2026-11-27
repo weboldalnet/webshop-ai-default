@@ -4,8 +4,11 @@ namespace Weboldalnet\WebshopAiDefault\Http\Controllers\Site\Webshop;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use Weboldalnet\WebshopAiDefault\Extensions\WebshopRules;
+use Weboldalnet\WebshopAiDefault\Helpers\WebshopUrl;
 use Weboldalnet\WebshopAiDefault\Services\Webshop\WebshopCartService;
 use Weboldalnet\WebshopAiDefault\Services\Webshop\WebshopCouponService;
+use Weboldalnet\WebshopAiDefault\Services\Webshop\WebshopLineFieldService;
 use Weboldalnet\WebshopAiDefault\Services\Webshop\WebshopSettingsService;
 use Weboldalnet\WebshopAiDefault\Models\WebshopProduct;
 
@@ -13,13 +16,45 @@ class WebshopCartController extends Controller
 {
     public function add(Request $request)
     {
-        $productId = $request->input('product_id');
+        $productId = (int) $request->input('product_id');
         $quantity = (int) $request->input('quantity', 1);
         $showRelatedModal = $request->input('show_related_modal') === '1' || $request->input('show_related_modal') === true;
+        $fieldInput = (array) $request->input('line_options', []);
+
+        // Soronkénti termékmezők (2026-11-27): hiányzó kötelező vagy hibás értéknél a termék nem kerül kosárba, és
+        // a vásárló mezőnként látja, mit kell javítania (a termékkártya ilyenkor a termékoldalra visz).
+        $fieldProduct = WebshopProduct::active()->find($productId);
+        $fields = WebshopLineFieldService::normalize($fieldProduct, $fieldInput);
+        $fieldErrors = $fields['errors'];
+        if ($fieldErrors) {
+            return response()->json([
+                'success' => false,
+                'level' => 'error',
+                'message' => $fieldInput ? reset($fieldErrors) : __('webshop::cart.line_fields.choose_on_product_page'),
+                'field_errors' => $fieldErrors,
+                // termékkártyáról (mezők nélkül) a termékoldalra visz, ahol a mezők kitölthetők — a projektek saját
+                // kártyáin is, mert a gombjuk ugyanezt a végpontot hívja
+                'redirect_url' => $fieldInput ? null : WebshopUrl::product($fieldProduct),
+                'count' => WebshopCartService::getCount(),
+                'total' => WebshopCartService::getTotal(),
+            ]);
+        }
+
+        // A projekt szabályai (WebshopRule::validateCartLine), pl. egy termékből legfeljebb N db rendelésenként
+        $ruleError = $fieldProduct ? WebshopRules::cartLineError($fieldProduct, $quantity, $fields['options'], WebshopCartService::getContent()) : null;
+        if ($ruleError !== null) {
+            return response()->json([
+                'success' => false,
+                'level' => 'error',
+                'message' => $ruleError,
+                'count' => WebshopCartService::getCount(),
+                'total' => WebshopCartService::getTotal(),
+            ]);
+        }
 
         // A szolgáltatás a készlethez vágja a mennyiséget, és a ténylegesen
         // betett darabszámot adja vissza – ha kevesebb, a vásárlót tájékoztatjuk.
-        $addedQuantity = WebshopCartService::add($productId, $quantity);
+        $addedQuantity = WebshopCartService::add($productId, $quantity, $fieldInput);
 
         $relatedWith = ['category'];
         if (WebshopSettingsService::getBool('admin_product_label_assignment_enabled')) {
@@ -63,6 +98,22 @@ class WebshopCartController extends Controller
         ]);
     }
 
+    /**
+     * Kosároldal (2026-11-27, Dr. Juice DJ 8; site_cart_page_enabled): a pénztár előtti áttekintés — mennyiség, törlés,
+     * összeg, tovább a pénztárba. Kikapcsolva 404 (a mini kosár ilyenkor egyenesen a pénztárba visz).
+     */
+    public function index()
+    {
+        if (!WebshopSettingsService::getBool('site_cart_page_enabled')) {
+            abort(404);
+        }
+
+        return view('site.webshop.cart.index', [
+            'items' => WebshopCartService::getContent(),
+            'total' => WebshopCartService::getTotal(),
+        ]);
+    }
+
     public function dropdown()
     {
         return response()->json([
@@ -77,13 +128,13 @@ class WebshopCartController extends Controller
 
     public function update(Request $request)
     {
-        $productId = $request->input('product_id');
+        $lineKey = $this->lineKey($request);
         $quantity = (int) $request->input('quantity');
 
         // A szolgáltatás a készlethez vágja a mennyiséget, és a ténylegesen
         // beállított darabszámot adja vissza – a böngészőnek EZT kell mutatnia,
         // nem azt, amit a vásárló kért.
-        $appliedQuantity = WebshopCartService::update($productId, $quantity);
+        $appliedQuantity = WebshopCartService::update($lineKey, $quantity);
 
         /*
            A válasz mindent visszaad, ami a pénztári összesítő JS-ből való
@@ -97,7 +148,7 @@ class WebshopCartController extends Controller
         */
         $lineTotal = null;
         foreach (WebshopCartService::getContent() as $rowKey => $item) {
-            if ((int) $rowKey === (int) $productId) {
+            if ((string) $rowKey === (string) $lineKey) {
                 $lineTotal = (float) ($item['price'] ?? 0) * (int) ($item['quantity'] ?? 0);
                 break;
             }
@@ -127,13 +178,23 @@ class WebshopCartController extends Controller
 
     public function remove(Request $request)
     {
-        $productId = $request->input('product_id');
-        WebshopCartService::remove($productId);
+        WebshopCartService::remove($this->lineKey($request));
 
         return response()->json([
             'success' => true,
             'count' => WebshopCartService::getCount(),
             'total' => WebshopCartService::getTotal(),
         ]);
+    }
+
+    /**
+     * A kosársor kulcsa. Az új JS `line_key`-t küld; a régi (és a projektek saját) szkriptjei `product_id`-t — mezők
+     * nélküli sornál a kettő ugyanaz, a nézetek `data-id`-je pedig mindig a sor kulcsa.
+     */
+    private function lineKey(Request $request): int|string
+    {
+        $key = (string) $request->input('line_key', $request->input('product_id', ''));
+
+        return ctype_digit($key) ? (int) $key : $key;
     }
 }

@@ -2,6 +2,8 @@
 
 use Weboldalnet\WebshopAiDefault\Http\Controllers\Admin\Webshop\WebshopPropertyCategoryController;
 use Weboldalnet\WebshopAiDefault\Http\Controllers\Admin\Webshop\WebshopPropertyController;
+use Weboldalnet\WebshopAiDefault\Http\Controllers\Admin\Webshop\WebshopLineFieldController;
+use Weboldalnet\WebshopAiDefault\Http\Controllers\Admin\Webshop\WebshopStatisticsController;
 use Weboldalnet\WebshopAiDefault\Http\Controllers\Admin\Webshop\WebshopCategoryController;
 use Weboldalnet\WebshopAiDefault\Http\Controllers\Admin\Webshop\WebshopProductController;
 use Weboldalnet\WebshopAiDefault\Http\Controllers\Admin\Webshop\WebshopProductLabelController;
@@ -14,6 +16,7 @@ use Weboldalnet\WebshopAiDefault\Http\Controllers\Admin\Webshop\WebshopHomePageC
 use Weboldalnet\WebshopAiDefault\Http\Controllers\Site\Webshop\WebshopCategoryController as SiteCategoryController;
 use Weboldalnet\WebshopAiDefault\Http\Controllers\Site\Webshop\WebshopProductController as SiteProductController;
 use Weboldalnet\WebshopAiDefault\Http\Controllers\Site\Webshop\WebshopCartController;
+use Weboldalnet\WebshopAiDefault\Http\Controllers\Site\Webshop\WebshopSalesController;
 use Weboldalnet\WebshopAiDefault\Http\Controllers\Site\Webshop\WebshopCompareController;
 use Weboldalnet\WebshopAiDefault\Http\Controllers\Site\Webshop\WebshopCheckoutController;
 use Weboldalnet\WebshopAiDefault\Http\Controllers\Site\Webshop\WebshopReviewController;
@@ -22,6 +25,7 @@ use Weboldalnet\WebshopAiDefault\Http\Controllers\Site\Webshop\WebshopWithdrawal
 use Weboldalnet\WebshopAiDefault\Http\Controllers\Admin\Webshop\WebshopWithdrawalController as AdminWithdrawalController;
 use Weboldalnet\WebshopAiDefault\Http\Controllers\Admin\Webshop\WebshopTranslationController as AdminTranslationController;
 use Weboldalnet\WebshopAiDefault\Helpers\WebshopUrl;
+use Weboldalnet\WebshopAiDefault\Http\Middleware\RememberVisitSource;
 use Weboldalnet\WebshopAiDefault\Http\Middleware\SetWebshopLocaleAlternates;
 
 Route::middleware('web')->group(function () {
@@ -37,8 +41,9 @@ Route::middleware('web')->group(function () {
         $wsWord = fn (string $key) => WebshopUrl::word($key, $wsLocale);
 
         Route::domain(getSiteDomain())
-            // a nyelvválasztó és a hreflang a webshop-oldal nyelvi párjára mutasson (csak többnyelvű site-on dolgozik)
-            ->middleware(['site_share', SetWebshopLocaleAlternates::class])
+            // a nyelvválasztó és a hreflang a webshop-oldal nyelvi párjára mutasson (csak többnyelvű site-on dolgozik);
+            // a vásárló érkezési forrása a rendeléshez (régebbi core-ban a látogatásnapló helyett)
+            ->middleware(['site_share', SetWebshopLocaleAlternates::class, RememberVisitSource::class])
             ->prefix(($wsIsDefault ? '' : $wsLocale . '/') . $wsWord('webshop'))
             ->name('site.webshop.' . ($wsIsDefault ? '' : $wsLocale . '.'))
             ->group(function () use ($wsWord, $wsIsDefault) {
@@ -52,6 +57,10 @@ Route::middleware('web')->group(function () {
                     Route::get('/' . $wsWord('product') . '/{productSlug}', [SiteProductController::class, 'showLocalized'])->name('products.show');
                 }
 
+                // Akciós termékek oldala (HB 7; kikapcsolt site_sales_page_enabled mellett 404) — szép URL-lel: /akciok;sort-price_asc
+                Route::get('/' . $wsWord('sales') . '/products', [WebshopSalesController::class, 'products'])->name('sales.products');
+                Route::get('/' . $wsWord('sales') . '{beauty?}', [WebshopSalesController::class, 'show'])->name('sales.index')->where('beauty', ';.*');
+
                 // Kuponbeváltás a pénztáron (AJAX, JSON)
                 Route::post('/' . $wsWord('coupon_activate'), [WebshopCheckoutController::class, 'activateCoupon'])->name('coupon.activate');
 
@@ -60,6 +69,8 @@ Route::middleware('web')->group(function () {
 
                 // Kosár
                 Route::post('/cart/add', [WebshopCartController::class, 'add'])->name('cart.add');
+                // kosároldal (DJ 8; kikapcsolt site_cart_page_enabled mellett 404): /webshop/kosar
+                Route::get('/' . $wsWord('cart'), [WebshopCartController::class, 'index'])->name('cart.index');
                 Route::get('/cart/dropdown', [WebshopCartController::class, 'dropdown'])->name('cart.dropdown');
                 Route::post('/cart/update', [WebshopCartController::class, 'update'])->name('cart.update');
                 Route::delete('/cart/remove', [WebshopCartController::class, 'remove'])->name('cart.remove');
@@ -73,6 +84,8 @@ Route::middleware('web')->group(function () {
                 // Checkout
                 Route::get('/checkout', [WebshopCheckoutController::class, 'index'])->name('checkout.index');
                 Route::post('/checkout', [WebshopCheckoutController::class, 'store'])->name('checkout.store');
+                // az összesítő a választott szállítási és fizetési móddal (AJAX; ugyanaz a számolás, mint a rendelésé)
+                Route::post('/checkout/summary', [WebshopCheckoutController::class, 'summary'])->name('checkout.summary');
                 Route::get('/checkout/success/{order}', [WebshopCheckoutController::class, 'success'])->name('checkout.success');
 
                 // Payment result és retry
@@ -148,6 +161,19 @@ Route::middleware('web')->group(function () {
             Route::delete('/property-categories/{propertyCategory}', [WebshopPropertyCategoryController::class, 'destroy'])->name('property-categories.destroy');
             Route::post('/property-categories/toggle-active', [WebshopPropertyCategoryController::class, 'toggleActive'])->name('property-categories.toggle-active');
             Route::post('/property-categories/sort', [WebshopPropertyCategoryController::class, 'sort'])->name('property-categories.sort');
+
+            // Statisztika (2026-11-27): rendelések és látogatások; a Webshop jog nyitja, mint a /webshop/* többi oldalát
+            Route::get('/statistics', [WebshopStatisticsController::class, 'index'])->name('statistics.index');
+
+            // Termékmezők (a vásárló a kosárba tételkor tölti ki, pl. felirat a tortára — 2026-11-27)
+            Route::get('/line-fields', [WebshopLineFieldController::class, 'index'])->name('line-fields.index');
+            Route::get('/line-fields/create', [WebshopLineFieldController::class, 'create'])->name('line-fields.create');
+            Route::post('/line-fields', [WebshopLineFieldController::class, 'store'])->name('line-fields.store');
+            Route::get('/line-fields/{lineField}/edit', [WebshopLineFieldController::class, 'edit'])->name('line-fields.edit');
+            Route::put('/line-fields/{lineField}', [WebshopLineFieldController::class, 'update'])->name('line-fields.update');
+            Route::delete('/line-fields/{lineField}', [WebshopLineFieldController::class, 'destroy'])->name('line-fields.destroy');
+            Route::post('/line-fields/toggle-active', [WebshopLineFieldController::class, 'toggleActive'])->name('line-fields.toggle-active');
+            Route::post('/line-fields/sort', [WebshopLineFieldController::class, 'sort'])->name('line-fields.sort');
 
             // Tulajdonságok
             Route::get('/property-categories/{propertyCategory}/properties', [WebshopPropertyController::class, 'index'])->name('properties.index');

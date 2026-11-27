@@ -43,12 +43,11 @@
                                     </div>
                                 @endif
 
-                                <select class="form-control form-control-sm w-auto mr-2 js-sort-select">
-                                    <option value="newest" @if(request('sort') == 'newest') selected @endif>{{ __('webshop::catalog.sort.newest') }}</option>
-                                    <option value="price_asc" @if(request('sort') == 'price_asc') selected @endif>{{ __('webshop::catalog.sort.price_asc') }}</option>
-                                    <option value="price_desc" @if(request('sort') == 'price_desc') selected @endif>{{ __('webshop::catalog.sort.price_desc') }}</option>
-                                    <option value="name_asc" @if(request('sort') == 'name_asc') selected @endif>{{ __('webshop::catalog.sort.name_asc') }}</option>
-                                    <option value="name_desc" @if(request('sort') == 'name_desc') selected @endif>{{ __('webshop::catalog.sort.name_desc') }}</option>
+                                {{-- a rendezések a regiszterből (Catalog\WebshopCatalog): beépítettek + kapcsolhatók + a projektéi --}}
+                                <select class="form-control form-control-sm w-auto mr-2 js-sort-select" aria-label="{{ __('webshop::catalog.sort.label') }}">
+                                    @foreach(\Weboldalnet\WebshopAiDefault\Catalog\WebshopCatalog::sorts() as $wsSortKey => $wsSortLabel)
+                                        <option value="{{ $wsSortKey }}" @if(request('sort') == $wsSortKey) selected @endif>{{ $wsSortLabel }}</option>
+                                    @endforeach
                                 </select>
 
                                 <select class="form-control form-control-sm w-auto js-per-page-select px-1">
@@ -59,6 +58,15 @@
                             </div>
                         </div>
                     </div>
+
+                    {{-- HB 5: a terméklistás szülő kategória alkategóriái gyorsválasztóként (category_parent_lists_products) --}}
+                    @if(isset($wsSubcategories) && $wsSubcategories->isNotEmpty())
+                        <nav class="ws-subcategory-chips mb-3" aria-label="{{ __('webshop::catalog.list.subcategories') }}">
+                            @foreach($wsSubcategories as $wsSubcategory)
+                                <a href="{{ WsUrl::category($wsSubcategory) }}" class="btn btn-sm btn-outline-primary mr-2 mb-2">{{ $wsSubcategory->name_plural ?: $wsSubcategory->name_singular }}</a>
+                            @endforeach
+                        </nav>
+                    @endif
 
                     <div id="product-list-container">
                         <div class="text-center p-5">

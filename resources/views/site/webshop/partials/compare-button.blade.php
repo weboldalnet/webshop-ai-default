@@ -1,4 +1,5 @@
-@if(($ws['site_product_compare_enabled'] ?? 'false') === 'true')
+{{-- bemutató módban (HB 3) nincs összehasonlítás — a projekt mobil fejléce is ezt húzza be --}}
+@if(($ws['site_product_compare_enabled'] ?? 'false') === 'true' && \Weboldalnet\WebshopAiDefault\Support\WebshopShopMode::selling())
 <div class="ws-global-btn-item  ws-compare-wrapper" style="">
     <div class="dropdown">
         <button class="btn btn-info ws-compare-button" type="button" data-toggle="dropdown">

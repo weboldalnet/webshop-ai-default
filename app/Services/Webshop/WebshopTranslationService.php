@@ -5,6 +5,8 @@ namespace Weboldalnet\WebshopAiDefault\Services\Webshop;
 use Weboldalnet\WebshopAiDefault\Models\WebshopCategory;
 use Weboldalnet\WebshopAiDefault\Models\WebshopCustomContent;
 use Weboldalnet\WebshopAiDefault\Models\WebshopHomeBlock;
+use Weboldalnet\WebshopAiDefault\Models\WebshopLineField;
+use Weboldalnet\WebshopAiDefault\Models\WebshopLineFieldOption;
 use Weboldalnet\WebshopAiDefault\Models\WebshopProduct;
 use Weboldalnet\WebshopAiDefault\Models\WebshopProductDocument;
 use Weboldalnet\WebshopAiDefault\Models\WebshopProductGalleryImage;
@@ -94,6 +96,16 @@ class WebshopTranslationService
             'model' => WebshopHomeBlock::class,
             'label' => 'Webshop-nyitóoldal blokk',
             'fields' => ['title' => 'text', 'img_alt' => 'text', 'settings' => 'json', 'buttons' => 'json'],
+        ],
+        'line_field' => [
+            'model' => WebshopLineField::class,
+            'label' => 'Termékmező',
+            'fields' => ['label' => 'text', 'placeholder' => 'text', 'help' => 'textarea'],
+        ],
+        'line_field_option' => [
+            'model' => WebshopLineFieldOption::class,
+            'label' => 'Termékmező opciója',
+            'fields' => ['label' => 'text'],
         ],
         'setting' => [
             'model' => null,

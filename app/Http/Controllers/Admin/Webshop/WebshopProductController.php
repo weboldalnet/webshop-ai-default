@@ -17,6 +17,8 @@ use Weboldalnet\WebshopAiDefault\Services\Webshop\WebshopProductVariationService
 use Weboldalnet\WebshopAiDefault\Services\Webshop\WebshopSettingsService;
 use Weboldalnet\WebshopAiDefault\Services\Webshop\WebshopSlugService;
 use Weboldalnet\WebshopAiDefault\Services\Webshop\WebshopUnitPriceService;
+use Weboldalnet\WebshopAiDefault\Services\Webshop\Commerce\WebshopInvoiceRequestFactory;
+use Weboldalnet\WebshopAiDefault\Support\WebshopConnection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -136,6 +138,10 @@ class WebshopProductController extends AdminExtendedController
             $rules['sale_price'] = 'nullable|numeric|min:0';
             $rules['unit_quantity'] = 'nullable|numeric|min:0|required_with:unit_measure';
             $rules['unit_measure'] = 'nullable|in:' . implode(',', array_keys(WebshopUnitPriceService::MEASURES));
+            // csak a számlázó listájából: ismeretlen kulcs a számlán némán 0% áfa lenne (lásd WebshopInvoiceRequestFactory)
+            $rules['vat_key'] = 'nullable|in:' . implode(',', array_keys(WebshopInvoiceRequestFactory::VAT_KEYS));
+            // az akció utolsó napja (HB 1)
+            $rules['sale_ends_at'] = 'nullable|date_format:Y-m-d';
         }
         if (($ws['product_stock_enabled'] ?? 'false') === 'true') { $rules['stock_quantity'] = 'nullable|integer|min:0'; }
         $rules['legal_info'] = 'nullable|array';
@@ -175,6 +181,14 @@ class WebshopProductController extends AdminExtendedController
             $data['sale_price'] = $request->input('sale_price');
             $data['unit_measure'] = $request->input('unit_measure') ?: null;
             $data['unit_quantity'] = $data['unit_measure'] ? $request->input('unit_quantity') : null;
+            // az áfakulcs csak a szerkesztőben van (a létrehozó oldalon nincs ár); régi sémánál kimarad
+            if ($request->has('vat_key') && WebshopConnection::schema()->hasColumn('public.webshop_products', 'vat_key')) {
+                $data['vat_key'] = $request->input('vat_key') ?: null;
+            }
+            // az akció utolsó napja (HB 1): csak a bekapcsolt mezőnél érkezik; akciós ár nélkül nincs értelme
+            if ($request->has('sale_ends_at') && WebshopConnection::schema()->hasColumn('public.webshop_products', 'sale_ends_at')) {
+                $data['sale_ends_at'] = $request->filled('sale_price') ? ($request->input('sale_ends_at') ?: null) : null;
+            }
         }
 
         // Kötelező termékinformációk: csak a bekapcsolt profilok mezői érkeznek; a többi profil

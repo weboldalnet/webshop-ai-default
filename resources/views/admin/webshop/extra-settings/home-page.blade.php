@@ -127,7 +127,8 @@
          a böngésző eldobná, és a blokk mentése törléssé válhatna. --}}
     @include('admin.webshop.modals.delete-confirm')
     @include('admin.commons.img-cropper', ['galleryPicker' => false])
-    @include('admin.commons.tinymce', ['tinyHeight' => 260])
+    {{-- a core TinyMCE-betöltője (admin.commons.tinymce nincs a core-ban, a nézet 500-at adott) --}}
+    @include('admin.commons.tinymce-img-upload', ['tinyHeight' => 260])
 
     <link rel="stylesheet" href="/packages/webshop/admin/css/webshop-admin.css">
     {{-- A webshop-admin.js NINCS globálisan az admin layoutban, minden oldal maga

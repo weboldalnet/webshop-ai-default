@@ -12,6 +12,15 @@ return [
         'total' => 'Összesen:',
         'checkout' => 'Pénztár',
         'quote' => 'Ajánlatkérés',
+        // bekapcsolt kosároldalnál (DJ 8) a lenyíló gombja
+        'view_cart' => 'Tovább a kosárhoz',
+    ],
+
+    // Kosároldal (cart/index, DJ 8: site_cart_page_enabled)
+    'page' => [
+        'title' => 'Kosár',
+        'empty' => 'A kosár jelenleg üres.',
+        'continue' => 'Vásárlás folytatása',
     ],
 
     // WebshopCartController — kosárba tétel és mennyiség-módosítás (JSON message)
@@ -26,5 +35,14 @@ return [
     // WebshopUserService::reorder() — újrarendelésnél csak részben kosárba tett termék
     'reorder' => [
         'partial' => ':name (:added / :quantity db)',
+    ],
+
+    // Soronkénti termékmezők (WebshopLineFieldService, 2026-11-27)
+    'line_fields' => [
+        'required' => 'Töltsd ki: :field.',
+        'required_checkbox' => 'Jelöld be: :field.',
+        'invalid_option' => 'Válassz a felsoroltak közül: :field.',
+        'too_long' => ':field: legfeljebb :max karakter lehet.',
+        'choose_on_product_page' => 'Ennél a terméknél a termékoldalon adhatod meg a részleteket.',
     ],
 ];

@@ -125,6 +125,9 @@ return [
         'free' => 'Ingyenes',
         'cod_fee' => 'Utánvét költsége',
         'coupon_discount' => 'Kuponkedvezmény',
+        // a fizetési mód kedvezménye / felára, ha az adminban nincs saját felirata (WebshopTotalsService)
+        'payment_discount' => 'Kedvezmény a fizetési módhoz (:percent%)',
+        'payment_fee' => 'A fizetési mód felára (:percent%)',
         'total_due' => 'Összesen fizetendő',
         // Jogi szöveg: az admin felirat-mező üresen hagyásakor ez a tartalék
         'tos_default' => 'Elfogadom az Általános Szerződési Feltételeket',
@@ -230,5 +233,13 @@ return [
         'retry_started' => 'Fizetés elindítva.',
         'retry_failed' => 'Fizetés újraindítása sikertelen.',
         'retry_error' => 'Hiba történt a fizetés újraindításakor.',
+    ],
+    // számozott lépésjelző (WebshopCheckoutSections::showSteps), 2026-11-27
+    'steps' => [
+        'label' => 'A rendelés lépései',
+        'personal' => 'Adataid',
+        'shipping' => 'Szállítás',
+        'billing' => 'Számlázás',
+        'payment' => 'Fizetés',
     ],
 ];

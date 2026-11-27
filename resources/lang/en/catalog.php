@@ -18,6 +18,7 @@ return [
         'per_page' => ':count per page',
         'empty' => 'No products in this category match the selected filters.',
         'related_categories' => 'Related categories',
+        'subcategories' => 'Subcategories',
         'variations' => '{1} :count variant|[2,*] :count variants',
         'image' => 'Image',
         'name' => 'Product name',
@@ -25,7 +26,9 @@ return [
     ],
 
     'sort' => [
+        'label' => 'Sort by',
         'newest' => 'Newest first',
+        'popular' => 'Most popular',
         'price_asc' => 'Price: low to high',
         'price_desc' => 'Price: high to low',
         'name_asc' => 'Name (A-Z)',
@@ -35,6 +38,8 @@ return [
     'filter' => [
         'title' => 'Filters',
         'min' => 'Min',
+        'price' => 'Price',
+        'price_unit' => 'HUF',
         'max' => 'Max',
         'clear' => 'Clear filters',
         'mobile_button' => 'Filter',
@@ -54,6 +59,18 @@ return [
         'label' => 'Product search',
         'more' => '{1} :count more result — please refine your search.|[2,*] :count more results — please refine your search.',
         'empty' => 'No results found.',
+        'page_title' => 'Search: “:query”',
+        'page_heading' => 'Results for “:query”',
+        'page_count' => '{0} No results|{1} 1 result|[2,*] :count results',
+        'page_short' => '{1} Enter at least :count character to search.|[2,*] Enter at least :count characters to search.',
+        'page_all' => 'All results',
+    ],
+
+    'sales' => [
+        'title' => 'Products on sale',
+        'meta_description' => 'All our products on sale in one place.',
+        'count' => '{0} No products on sale right now|{1} 1 product on sale|[2,*] :count products on sale',
+        'empty' => 'No products on sale match the selected filters.',
     ],
 
     'compare' => [

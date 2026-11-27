@@ -3,7 +3,9 @@
 namespace Weboldalnet\WebshopAiDefault\Http\Controllers\Admin\Webshop;
 
 use App\Http\Controllers\Admin\AdminExtendedController;
+use Weboldalnet\WebshopAiDefault\Mail\WebshopAdminOrderMail;
 use Weboldalnet\WebshopAiDefault\Services\Webshop\WebshopSettingsService;
+use Weboldalnet\WebshopAiDefault\Services\Webshop\WebshopTotalsService;
 use Weboldalnet\WebshopAiDefault\Services\Webshop\WebshopUserService;
 use Weboldalnet\WebshopAiDefault\Services\Webshop\Commerce\WebshopCommerceService;
 use Weboldalnet\WebshopAiDefault\Services\Webshop\Commerce\WebshopInvoiceRequestFactory;
@@ -157,11 +159,46 @@ class WebshopSettingController extends AdminExtendedController
             $settings[WebshopInvoiceRequestFactory::SETTING_VAT_KEY] = $vatKey;
         }
 
+        // Értesítés új rendelésről (WebshopAdminOrderMail): csak az érvényes e-mail-címek maradnak, vesszővel
+        if ($request->has(WebshopAdminOrderMail::SETTING_RECIPIENTS)) {
+            $emails = array_filter(
+                array_map('trim', preg_split('/[,;\s]+/', (string) $request->input(WebshopAdminOrderMail::SETTING_RECIPIENTS)) ?: []),
+                fn ($email) => $email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL)
+            );
+            $settings[WebshopAdminOrderMail::SETTING_RECIPIENTS] = implode(', ', array_unique($emails));
+        }
+
+        // Fizetési módonkénti kedvezmény / felár (WebshopTotalsService, 2026-11-27) — csak ha a blokk az űrlapon volt
+        if ($request->has('payment_adjustments_present')) {
+            $request->validate(
+                ['payment_adjustments.*.percent' => 'nullable|numeric|between:-' . WebshopTotalsService::MAX_PAYMENT_PERCENT . ',' . WebshopTotalsService::MAX_PAYMENT_PERCENT],
+                ['payment_adjustments.*.percent.between' => 'A fizetési mód kedvezménye vagy felára legfeljebb ' . WebshopTotalsService::MAX_PAYMENT_PERCENT . '% lehet.']
+            );
+
+            $adjustments = [];
+            foreach ((array) $request->input('payment_adjustments', []) as $code => $row) {
+                $percent = is_numeric($row['percent'] ?? null) ? round((float) $row['percent'], 2) : 0.0;
+                $code = preg_replace('/[^a-z0-9_]/', '', strtolower((string) $code));
+                if ($percent == 0.0 || $code === '') {
+                    continue;
+                }
+                $adjustments[$code] = [
+                    'percent' => $percent,
+                    'label' => mb_substr(trim(strip_tags((string) ($row['label'] ?? ''))), 0, 80) ?: null,
+                    'product_label' => mb_substr(trim(strip_tags((string) ($row['product_label'] ?? ''))), 0, 40) ?: null,
+                ];
+            }
+            $settings[WebshopTotalsService::SETTING_PAYMENT_ADJUSTMENTS] = $adjustments ? json_encode($adjustments, JSON_UNESCAPED_UNICODE) : '';
+        }
+
         // A számlázó program rádiógombja nem érkezik be, ha egyetlen integráció
         // sincs telepítve – ilyenkor a korábbi választást ne írjuk felül null-lal.
         if ($request->filled('invoicing_provider')) {
             $settings['invoicing_provider'] = $request->input('invoicing_provider');
         }
+
+        // A beállítás-séma mezői (Settings\WebshopSettingsSchema, 2026-11-27): csak a beküldött fülekről
+        $settings = array_merge($settings, \Weboldalnet\WebshopAiDefault\Settings\WebshopSettingsSchema::valuesFromRequest($request->all()));
 
         WebshopSettingsService::save($settings);
         return redirect()->route('admin.webshop.settings.index')->with('success', 'Beállítások sikeresen mentve.');

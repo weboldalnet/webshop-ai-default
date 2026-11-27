@@ -44,7 +44,7 @@ class WebshopTranslationRunService
     /** Az összesítőben és a futásban kezelt típusok (a `ui` a nyelvi fájlokból jön, a `setting` record_id 0) */
     public const RUN_TYPES = [
         'product', 'category', 'property_category', 'property', 'label', 'gallery_image', 'document',
-        'custom_content', 'home_block', 'setting',
+        'custom_content', 'home_block', 'line_field', 'line_field_option', 'setting',
     ];
 
     /** Többnyelvű projekt, a core fordítója megvan és az AI be van kötve */
@@ -92,7 +92,7 @@ class WebshopTranslationRunService
             return '—';
         }
 
-        foreach (['name', 'name_singular', 'title', 'alt', 'type'] as $field) {
+        foreach (['name', 'name_singular', 'title', 'label', 'alt', 'type'] as $field) {
             $value = $record->untranslated($field);
             if (is_string($value) && trim($value) !== '') {
                 return \Illuminate\Support\Str::limit(trim(strip_tags($value)), 80);

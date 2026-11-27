@@ -6,7 +6,7 @@
     vezérli, mint a termékkártyákon.
 --}}
 @php
-    $wsPricesVisible = ($ws['site_product_prices_visible'] ?? 'true') === 'true';
+    $wsPricesVisible = \Weboldalnet\WebshopAiDefault\Support\WebshopPriceVisibility::anyVisible();
 @endphp
 
 @if($products->count())
@@ -33,7 +33,7 @@
                         <span class="badge badge-light border">{{ $wsProduct->category->name_singular }}</span>
                     @endif
 
-                    @if($wsPricesVisible)
+                    @if($wsPricesVisible && \Weboldalnet\WebshopAiDefault\Support\WebshopPriceVisibility::visible($wsProduct))
                         <span class="ws-search-item-price">
                             @if($wsProduct->hasActiveSale())
                                 <s class="text-muted mr-1" title="{{ __('webshop::product.price.reference_title') }}">{{ WsFormat::money($wsProduct->referencePrice()) }}</s>{{ WsFormat::money($wsProduct->sale_price) }}
@@ -48,12 +48,18 @@
         </a>
     @endforeach
 
-    {{-- Nincs site-oldali „összes találat" terméklista ebben a projektben,
-         ezért itt csak a darabszámot jelezzük, nem linkelünk sehová. --}}
+    {{-- Több találatnál: bekapcsolt teljes találati oldallal (DJ 7, site_search_page_enabled) link oda, különben csak a
+         darabszám. --}}
     @if($resultCount > $products->count())
-        <div class="ws-search-more">
-            {{ trans_choice('webshop::catalog.search.more', $resultCount - $products->count(), ['count' => $resultCount - $products->count()]) }}
-        </div>
+        @if(\Weboldalnet\WebshopAiDefault\Services\Webshop\WebshopSettingsService::getBool('site_search_page_enabled'))
+            <a class="ws-search-more d-block" href="{{ WsUrl::route('site.webshop.products.search') }}?q={{ urlencode($searchValue) }}">
+                {{ __('webshop::catalog.search.page_all') }} ({{ $resultCount }}) &rarr;
+            </a>
+        @else
+            <div class="ws-search-more">
+                {{ trans_choice('webshop::catalog.search.more', $resultCount - $products->count(), ['count' => $resultCount - $products->count()]) }}
+            </div>
+        @endif
     @endif
 @else
     <div class="ws-search-empty">

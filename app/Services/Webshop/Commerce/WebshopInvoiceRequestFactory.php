@@ -136,18 +136,20 @@ class WebshopInvoiceRequestFactory
      */
     protected static function items(WebshopOrder $order): array
     {
-        // Minden sor ugyanazt az áfakulcsot kapja – lásd a SETTING_VAT_KEY
-        // magyarázatát: a webshop adatmodelljében nincs soronkénti áfa.
+        // A terméksorok a saját áfakulcsukat kapják (2026-11-27: termék / tétel `vat_key`, üresen a bolt alapértéke);
+        // a szállítás, a díjak és a kedvezmények a bolt alapértékét — lásd a SETTING_VAT_KEY magyarázatát.
         $vatKey = self::vatKey();
 
-        $lines = $order->items->map(function ($item) use ($vatKey) {
+        $lines = $order->items->map(function ($item) {
             return [
                 'name' => $item->product_name,
                 'quantity' => $item->quantity,
                 'unit' => __('webshop::common.pcs'),
                 'gross_unit_price' => (float) $item->unit_price,
                 'gross_total' => (float) $item->total_price,
-                'vat_key' => $vatKey,
+                'vat_key' => $item->effectiveVatKey(),
+                // a soronkénti termékmezők (pl. felirat a tortára) a tétel megjegyzésébe, nem a nevébe
+                'comment' => $item->optionsDescription() ?: null,
             ];
         })->toArray();
 
@@ -166,6 +168,13 @@ class WebshopInvoiceRequestFactory
                 : $meta['default_name'];
 
             $lines[] = self::extraItem(self::lineName($lineKey, $defaultName, $order), $amount, $vatKey);
+        }
+
+        // A módosító sorok (pl. kártyás −5%, betétdíj) a rendeléskori felirattal, külön számlatételként
+        foreach ($breakdown['adjustments'] ?? [] as $adjustment) {
+            if (round((float) $adjustment['amount'], 2) != 0.0) {
+                $lines[] = self::extraItem($adjustment['label'] ?: $adjustment['code'], round((float) $adjustment['amount'], 2), $vatKey);
+            }
         }
 
         // Ami az ismert tételek után is marad (régi, cod_fee nélküli rendelés

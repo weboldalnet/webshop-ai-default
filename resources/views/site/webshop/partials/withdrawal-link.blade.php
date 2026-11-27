@@ -9,7 +9,8 @@
       $linkClass – a link elrendezési osztályai
       $iconClass – az ikon színosztálya
 --}}
-@if(Route::has('site.webshop.withdrawals.lookup'))
+{{-- bemutató módban (HB 3) nincs rendelés, így elállás sem --}}
+@if(Route::has('site.webshop.withdrawals.lookup') && \Weboldalnet\WebshopAiDefault\Support\WebshopShopMode::selling())
     <a class="css-withdrawal {{ $linkClass ?? 'd-block py-1' }}" href="#"
        data-toggle="modal" data-target="#wsWithdrawalModal">
         <i class="fa-solid fa-rotate-left {{ $iconClass ?? '' }} mr-1"></i> {{ __('webshop::withdrawal.title') }}

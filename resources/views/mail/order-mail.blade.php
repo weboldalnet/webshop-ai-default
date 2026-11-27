@@ -20,6 +20,9 @@
                     {{ __('webshop::mail.order.details_title', ['number' => $order->order_number]) }}
                 </p>
 
+                {{-- a szabályok és modulok adata, pl. az átvétel helye és ideje --}}
+                @include('site.webshop.partials.order-extras', ['wsExtrasOrder' => $order, 'wsExtrasStyle' => 'mail'])
+
                 <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 14px;">
                     <thead>
                         <tr style="background-color: #f9f9f9;">
@@ -38,6 +41,10 @@
                                     {{ $item->product_name }}
                                     @if($item->product && $item->product->secondary_name)
                                         <br><small style="color: #777;">{{ $item->product->secondary_name }}</small>
+                                    @endif
+                                    {{-- soronkénti termékmezők (pl. felirat a tortára), levélben inline stílussal --}}
+                                    @if($item->optionsDescription() !== '')
+                                        <br><small style="color: #555;">{{ $item->optionsDescription() }}</small>
                                     @endif
                                 </td>
                                 <td style="border: 1px solid #ddd; padding: 8px; text-align: center;">{{ $item->quantity }}</td>
@@ -85,6 +92,15 @@
                                     <td style="border: 1px solid #ddd; padding: 8px; text-align: right;">{{ WsFormat::number($wsBreakdown['cod']) }} {{ $order->currency }}</td>
                                 </tr>
                             @endif
+
+                            @foreach($wsBreakdown['adjustments'] as $wsAdjustment)
+                                <tr>
+                                    <td colspan="3" style="border: 1px solid #ddd; padding: 8px; text-align: right;">{{ $wsAdjustment['label'] }}</td>
+                                    <td style="border: 1px solid #ddd; padding: 8px; text-align: right; @if($wsAdjustment['amount'] < 0) color: #1e7e34; @endif">
+                                        {{ $wsAdjustment['amount'] < 0 ? '-' : '' }}{{ WsFormat::number(abs($wsAdjustment['amount'])) }} {{ $order->currency }}
+                                    </td>
+                                </tr>
+                            @endforeach
 
                             @if($wsBreakdown['other'] > 0)
                                 <tr>

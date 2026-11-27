@@ -143,6 +143,8 @@
                             </div>
                         </div>
                     </div>
+                    {{-- beállítás-séma: a fül további (új) kapcsolói, Settings\WebshopSettingsSchema --}}
+                    @include('admin.webshop.settings.partials.schema', ['wsSchemaTab' => 'products'])
                 </div>
 
                 {{-- ===== KATEGÓRIÁK ===== --}}
@@ -203,6 +205,8 @@
                             </div>
                         </div>
                     </div>
+                    {{-- beállítás-séma: a fül további (új) kapcsolói, Settings\WebshopSettingsSchema --}}
+                    @include('admin.webshop.settings.partials.schema', ['wsSchemaTab' => 'categories'])
                 </div>
 
                 {{-- ===== WEBSHOP OLDAL: amit a vásárló lát ===== --}}
@@ -309,6 +313,8 @@
                             </div>
                         </div>
                     </div>
+                    {{-- beállítás-séma: a fül további (új) kapcsolói, Settings\WebshopSettingsSchema --}}
+                    @include('admin.webshop.settings.partials.schema', ['wsSchemaTab' => 'storefront'])
                 </div>
 
                 {{-- ===== PÉNZTÁR ===== --}}
@@ -325,6 +331,14 @@
                                 <option value="quote" @if(($ws['site_checkout_mode'] ?? 'order') == 'quote') selected @endif>Ajánlatkérés</option>
                             </select>
                             <span class="ws-hint">Ajánlatkérés módban a fizetési és szállítási módok nem jelennek meg.</span>
+                        </div>
+                        {{-- Értesítés az adminnak minden új rendelésről (WebshopAdminOrderMail, 2026-11-27) --}}
+                        <div class="form-group mb-0" style="max-width: 640px">
+                            <label for="{{ \Weboldalnet\WebshopAiDefault\Mail\WebshopAdminOrderMail::SETTING_RECIPIENTS }}">Értesítés új rendelésről</label>
+                            <input type="text" class="form-control" id="{{ \Weboldalnet\WebshopAiDefault\Mail\WebshopAdminOrderMail::SETTING_RECIPIENTS }}"
+                                   name="{{ \Weboldalnet\WebshopAiDefault\Mail\WebshopAdminOrderMail::SETTING_RECIPIENTS }}"
+                                   value="{{ $ws[\Weboldalnet\WebshopAiDefault\Mail\WebshopAdminOrderMail::SETTING_RECIPIENTS] ?? '' }}" placeholder="pl. rendeles@ceg.hu, iroda@ceg.hu">
+                            <span class="ws-hint">Ide megy levél minden új rendelésről (online fizetésnél a sikeres fizetés után); több cím vesszővel. Üresen nem megy értesítő.</span>
                         </div>
                     </div>
 
@@ -402,6 +416,8 @@
                                             <span class="ws-hint mt-0">Személyes átvételnél jelenik meg.</span>
                                         </div>
                                     </div>
+
+                                    @include('admin.webshop.settings.partials.payment-adjustments')
                                 </div>
                             </div>
                         </div>
@@ -537,6 +553,8 @@
                             </div>
                         @endif
                     </div>
+                    {{-- beállítás-séma: a fül további (új) kapcsolói, Settings\WebshopSettingsSchema --}}
+                    @include('admin.webshop.settings.partials.schema', ['wsSchemaTab' => 'checkout'])
                 </div>
 
                 {{-- ===== SZÁMLÁZÁS ===== --}}
@@ -654,6 +672,8 @@
                             </div>
                         </div>
                     </div>
+                    {{-- beállítás-séma: a fül további (új) kapcsolói, Settings\WebshopSettingsSchema --}}
+                    @include('admin.webshop.settings.partials.schema', ['wsSchemaTab' => 'invoicing'])
                 </div>
 
                 {{-- ===== VÁSÁRLÓI FIÓKOK (weboldalnet/commerce-users, WebshopUserService) ===== --}}
@@ -711,6 +731,8 @@
                             </div>
                         </div>
                     </div>
+                    {{-- beállítás-séma: a fül további (új) kapcsolói, Settings\WebshopSettingsSchema --}}
+                    @include('admin.webshop.settings.partials.schema', ['wsSchemaTab' => 'users'])
                 </div>
             </div>
 

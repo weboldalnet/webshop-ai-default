@@ -626,6 +626,11 @@
   margin-top: 2px;
   font-size: 13px;
 }
+.ws-search-item-meta .badge {
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+}
 
 .ws-search-item-price {
   font-weight: 600;
@@ -1102,4 +1107,43 @@
   body:has(.ws-sticky-buy) .ws-page-container.ws-products-show {
     padding-bottom: 76px;
   }
+}
+
+/* A fizetési mód kedvezményes ára a termékoldalon („Kártyával 14 155 Ft (−5%)”, WebshopTotalsService::productOffer) */
+.ws-payment-offer {
+    display: inline-block;
+    padding: 0.25rem 0.75rem;
+    border-radius: 999px;
+    background: #e8f5ec;
+    color: #1e7e34;
+    font-weight: 600;
+    white-space: normal;
+}
+
+/* Számozott lépésjelző a pénztár tetején (WebshopCheckoutSections::showSteps, 2026-11-27) */
+.ws-checkout-steps-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.ws-checkout-steps-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+}
+.ws-checkout-steps-number {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--primary, #0d6efd);
+    color: #fff;
+    font-size: 14px;
+    flex: none;
 }

@@ -55,6 +55,9 @@ return [
             // a vásárlói fiók (commerce-users) előtagja után: /fiok/rendeleseim
             'account_orders' => 'rendeleseim',
             'account_reorder' => 'ujrarendeles',
+            // kapcsolható oldalak (2026-11-27): akciós termékek (HB 7), kosár (DJ 8)
+            'sales' => 'akciok',
+            'cart' => 'kosar',
         ],
         'en' => [
             'webshop' => 'webshop',
@@ -66,6 +69,8 @@ return [
             'withdrawal_lookup' => 'withdrawal/lookup',
             'account_orders' => 'orders',
             'account_reorder' => 'reorder',
+            'sales' => 'sales',
+            'cart' => 'cart',
         ],
     ],
 
@@ -78,5 +83,30 @@ return [
         'merchant_feeds' => env('WEBSHOP_MERCHANT_FEED_SCHEDULE', '15 3 * * *'),
         // félbehagyott online fizetésű rendelések lemondása
         'cancel_unpaid_orders' => env('WEBSHOP_UNPAID_ORDER_SCHEDULE', 'hourly'),
+        // lejárt akciók megszüntetése (csak bekapcsolt „Akció lejárata” beállításnál fut)
+        'expire_sales' => env('WEBSHOP_EXPIRE_SALES_SCHEDULE', '5 0 * * *'),
     ],
+
+    /*
+     | Webshop-szabályok (2026-11-27): az ügyfél egyedi kosár- és pénztárlogikája a projektben, a csomag módosítása
+     | nélkül — a Weboldalnet\WebshopAiDefault\Extensions\WebshopRule osztály leszármazottai, a bejegyzés sorrendjében.
+     | A projekt `app/Providers/WebshopServiceProvider.php`-jában is bejegyezhetők (`php artisan webshop:install-extensions`).
+     | Pl. [\App\Webshop\Rules\MinimumBalloonsRule::class, \App\Webshop\Rules\BalloonOwnDeliveryRule::class].
+     */
+    'rules' => [],
+
+    /*
+     | Saját statisztikai mutatók (Webshop › Statisztika, 2026-11-27): a Weboldalnet\WebshopAiDefault\Statistics\
+     | WebshopStatistic leszármazottai. Ugyanez a WebshopServiceProvider-ből: WebshopStatistics::register(…).
+     | Pl. [\App\Webshop\Statistics\PickupByShopStatistic::class].
+     */
+    'statistics' => [],
+
+    /*
+     | A pénztár saját szakaszai (2026-11-27): a Weboldalnet\WebshopAiDefault\Checkout\WebshopCheckoutSection leszármazottai.
+     | Azonos kulcs lecseréli a beépítettet. Kivétel, áthelyezés: WebshopCheckoutSections::remove() / ::move() a
+     | WebshopServiceProvider-ből. A `checkout_steps` számozott lépésjelzőt kapcsol a pénztár tetejére.
+     */
+    'checkout_sections' => [],
+    'checkout_steps' => false,
 ];

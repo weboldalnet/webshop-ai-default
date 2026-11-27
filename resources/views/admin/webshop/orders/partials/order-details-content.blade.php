@@ -49,6 +49,7 @@
                         <td>{{ $order->customer_phone }}</td>
                     </tr>
                 @endif
+                @include('admin.webshop.orders.partials.visit-source', ['wsSourceOrder' => $order, 'wsSourceAsRow' => true])
                 @if($order->customer_company)
                     <tr>
                         <td class="text-muted">Cégnév:</td>
@@ -62,6 +63,7 @@
                     </tr>
                 @endif
             </table>
+            @include('site.webshop.partials.order-extras', ['wsExtrasOrder' => $order, 'wsExtrasAdmin' => true])
         </div>
     </div>
 
@@ -137,7 +139,10 @@
                     <tbody>
                     @foreach($order->items as $item)
                         <tr>
-                            <td>{{ $item->product_name }}</td>
+                            <td>
+                                {{ $item->product_name }}
+                                @include('site.webshop.partials.line-options', ['wsLineOptions' => $item->options ?? []])
+                            </td>
                             <td class="text-center">{{ $item->quantity }} db</td>
                             @if($pricesVisible)
                                 <td class="text-right">{{ hufFormat($item->unit_price) }}</td>
@@ -182,6 +187,13 @@
                                 <th class="text-right">{{ hufFormat($wsBreakdown['cod']) }}</th>
                             </tr>
                         @endif
+
+                        @foreach($wsBreakdown['adjustments'] as $wsAdjustment)
+                            <tr>
+                                <th colspan="3" class="text-right font-weight-normal">{{ $wsAdjustment['label'] }}:</th>
+                                <th class="text-right @if($wsAdjustment['amount'] < 0) text-success @endif">{{ $wsAdjustment['amount'] < 0 ? '-' : '' }}{{ hufFormat(abs($wsAdjustment['amount'])) }}</th>
+                            </tr>
+                        @endforeach
 
                         @if($wsBreakdown['other'] > 0)
                             <tr>

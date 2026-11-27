@@ -113,16 +113,50 @@
         // a szerver adja meg aktiváláskor, itt csak megjelenítjük és levonjuk.
         var wsCouponDiscount = 0;
 
+        /*
+            AZ ÖSSZESÍTŐT A SZERVER SZÁMOLJA (2026-11-27, WebshopTotalsService): a böngésző a választott szállítási és
+            fizetési módot küldi, és a kapott sorokat rajzolja ki. Így a kiírt összeg pontosan az, amit a rendelés
+            mentése is felszámít — a fizetési mód kedvezményével (pl. kártyás −5%) és a modulok díjaival együtt.
+            A régi kliensoldali képlet (tételek + szállítás + utánvét − kupon) ezt már nem tudta volna követni.
+        */
+        var wsSummaryUrl = @json(WsUrl::route('site.webshop.checkout.summary'));
+        var wsSummaryRequest = null;
+
         function wsUpdateSummary() {
-            var shippingCode = $('input[name="shipping_method"]:checked').val();
-            var paymentCode = $('input[name="payment_method"]:checked').val();
+            var shippingCode = $('input[name="shipping_method"]:checked').val() || '';
+            var paymentCode = $('input[name="payment_method"]:checked').val() || '';
 
-            var shipping = (shippingCode && wsShippingRates[shippingCode] != null)
-                ? Number(wsShippingRates[shippingCode])
-                : 0;
-            var cod = (paymentCode === 'cod') ? wsCodFee : 0;
+            if (wsSummaryRequest) {
+                wsSummaryRequest.abort();
+            }
+            wsSummaryRequest = $.post(wsSummaryUrl, {
+                shipping_method: shippingCode,
+                payment_method: paymentCode,
+                // a szállítási cím a körzetes díjhoz (saját kiszállítás irányítószám szerint)
+                'shipping[zip]': $('[name="shipping[zip]"]').val() || '',
+                'shipping[city]': $('[name="shipping[city]"]').val() || ''
+            })
+                .done(wsRenderSummary)
+                .always(function () { wsSummaryRequest = null; });
+        }
 
-            $('#ws-sum-shipping').text(shipping > 0 ? wsHuf(shipping) : wsText.free);
+        function wsRenderSummary(res) {
+            var cod = 0, coupon = 0, couponCode = null, extra = [];
+            $.each(res.lines || [], function (i, line) {
+                if (line.code === 'cod') {
+                    cod += Number(line.amount);
+                } else if (line.code === 'coupon') {
+                    coupon -= Number(line.amount);
+                    couponCode = line.coupon_code || couponCode;
+                } else {
+                    extra.push(line);
+                }
+            });
+
+            wsCartTotal = Number(res.items) || 0;
+            wsCouponDiscount = coupon;
+            $('#ws-sum-items').text(wsHuf(wsCartTotal));
+            $('#ws-sum-shipping').text(Number(res.shipping) > 0 ? wsHuf(res.shipping) : wsText.free);
 
             $('#ws-sum-cod').text(wsHuf(cod));
             // Osztálycsere, nem hidden/display:none – a Bootstrap .d-flex
@@ -131,16 +165,31 @@
                 .toggleClass('d-flex', cod > 0)
                 .toggleClass('d-none', cod <= 0);
 
-            $('#ws-sum-coupon').text('-' + wsHuf(wsCouponDiscount));
+            $('#ws-sum-coupon').text('-' + wsHuf(coupon));
+            if (couponCode) {
+                $('#ws-sum-coupon-code').text(' (' + couponCode + ')');
+            }
             $('#ws-sum-coupon-row')
-                .toggleClass('d-flex', wsCouponDiscount > 0)
-                .toggleClass('d-none', wsCouponDiscount <= 0);
+                .toggleClass('d-flex', coupon > 0)
+                .toggleClass('d-none', coupon <= 0);
 
-            $('#ws-sum-total').text(wsHuf(wsCartTotal + shipping + cod - wsCouponDiscount));
+            // A többi módosító sor (fizetési mód kedvezménye / felára, modulok díjai) a szerver feliratával
+            var $extra = $('#ws-sum-extra').empty();
+            $.each(extra, function (i, line) {
+                var amount = Number(line.amount);
+                var $row = $('<div class="d-flex flex-wrap justify-content-between py-2 border-top"></div>');
+                $row.append($('<span></span>').text(line.label));
+                $row.append($('<span class="font-weight-bold ws-nowrap"></span>')
+                    .toggleClass('text-success', amount < 0)
+                    .text((amount < 0 ? '-' : '') + wsHuf(Math.abs(amount))));
+                $extra.append($row);
+            });
+
+            $('#ws-sum-total').text(wsHuf(res.total));
         }
 
         // Delegált kötés: a szállítási mód rádiói csoportváltáskor is cserélődhetnek
-        $(document).on('change', 'input[name="shipping_method"], input[name="payment_method"]', wsUpdateSummary);
+        $(document).on('change', 'input[name="shipping_method"], input[name="payment_method"], [name="shipping[zip]"], [name="shipping[city]"]', wsUpdateSummary);
         wsUpdateSummary();
 
         /*

@@ -1,4 +1,161 @@
-## [Unreleased]
+## [1.2.0] - 2026-11-27
+Bővítési pontok és kapcsolható bolt-funkciók (bővítési terv 0–7. lépés). Visszafelé kompatibilis: a projektek `^1.1`
+megkötése behúzza; frissítés után `php artisan migrate` (öt új, létezés-ellenőrzéses migráció) és
+`php artisan vendor:publish --tag=webshop-assets --force` (változott a site és az admin JS/CSS-e).
+
+### Kapcsolható bolt-funkciók (bővítési terv 7. lépés, 2026-11-27)
+Migráció: `2026_11_27_WEBSHOP_add_sale_ends_at_to_products` (webshop_products.sale_ends_at, date). Minden új funkció
+alapból kikapcsolt (Beállítások › „További beállítások”); kikapcsolva a bolt viselkedése változatlan.
+- **Akció lejárata** (HB 1): az akció utolsó napja a termékszerkesztőben, `webshop:expire-sales` ütemezve (00:05).
+- **Bemutató mód** (HB 3): nincs kosár, pénztár, fiók, összehasonlítás, kupon — gombok elrejtve, útvonalak 404
+  (`ShowcaseGate` a `web` csoportban). A fizetés eredménye és az elállás elérhető marad.
+- **Csak az akciós ár látszik** (HB 4): `Support\WebshopPriceVisibility` a kártyán, a termékoldalon, a keresőben, az
+  összehasonlításban és a táblás listán.
+- **Szülő kategória terméklistája** (HB 5): a leszármazottak termékei és szűrői, alkategória-gyorsválasztó.
+- **Akciós termékek oldala** (HB 7): `/webshop/akciok`, `WebshopProduct::scopeOnSale()` (a `hasActiveSale()` SQL-párja).
+- **Hasonló termékek tartaléka** (HB 8, mindig érvényes): a szülő, majd a gyökérkategória ágából négyig.
+- **Keresési találati oldal** (DJ 7): Enterre teljes lista; a lenyíló „Összes találat” linket kap.
+- **Kosároldal** (DJ 8): `/webshop/kosar`; a mini kosár és a „kosárba tettük” ablak ide visz.
+- Belső: a szép URL értelmezője közös trait (`Concerns\ParsesBeautyUrl`); `WebshopProductFilterService::visibleFilterGroupsFor()`;
+  `WebshopCatalogFilter::visibleWithoutCategory()`; a pénztár mennyiség-léptetője `WebshopSite.initCartQuantity()`.
+- A publikált site JS-t és CSS-t frissíteni kell (`webshop-site.js`, `webshop-search.js`, `webshop-site.css`).
+
+### Javítások a végteszt alapján (2026-11-27)
+- A beállítások statikus gyorsítótára minden új app-példány indulásakor ürül (`register()`): egy teszt bekapcsolt
+  modulja (pl. `pickup_enabled`) eddig átszivárgott a következő tesztbe, és ott eltérítette a pénztárat.
+- Akciós oldal összevont variációkkal: a csoport képviselője az akciós tagok közül kerül ki
+  (`scopeVariationRepresentative(true)`), különben a nem akciós képviselő mögött eltűnt az akciós változat; a
+  darabszám is ebből jön.
+- Bemutató módban a fejléc kosár-, összehasonlítás- és fiókgombját maguk a részletek rejtik el — a projektek mobil
+  fejléce is közvetlenül húzza be őket.
+- Fejléc-kereső lenyíló: a hosszú kategória-jelvény tördelődik (eddig vízszintes görgetősávot adott keskeny
+  keresőnél); a találati oldalon a keresett szó a mezőben marad.
+- Régebben publikált `config/webshop.php` mellett a csomag `url_words` és `schedule` tömbje mélyen olvad (eddig a
+  projekt tömbje egészben felülírta, így az új URL-szavak és a `schedule.expire_sales` csendben kiestek).
+- `webshop-site.js` többszöri betöltésre is biztonságos (`var` + egyszeri `init()`): ha a projekt layoutja is behúzza,
+  nincs SyntaxError és dupla eseménykötés. Az akciós oldal `per_page` értéke 1–90 közé szorítva.
+
+### Termék- és kategóriaoldal bővítési pontjai, beállítás-séma (bővítési terv 6. lépés, 2026-11-27)
+Migrációt NEM igényel; a termékoldal HTML-je változatlan (szóközökön túl azonos), a kategóriaoldal rendezés-választója
+`aria-label`-t kapott.
+- **Termékoldal szakaszokból** (`Catalog\WebshopProductPage`, `products/sections/*`): szakasz beszúrása, cseréje,
+  kivétele; beszúrási pontok a címsorban és a vásárlás dobozban. Árnyékolt termékoldal helyett elég egy szakaszt cserélni.
+- **Jelvények** (`Catalog\WebshopBadges`) a termékkártyán és a termékoldalon; beépített „Népszerű” (kapcsolható).
+- **Szűrő- és rendezés-regiszter** (`Catalog\WebshopCatalog`, `WebshopCatalogFilter`): beépített ár-szűrő (DJ 6) és
+  népszerűség szerinti rendezés (HB 6), mindkettő kapcsolóval; a saját szűrők értékei a szép URL-be is bekerülnek.
+- **Beállítás-séma** (`Settings\WebshopSettingsSchema`): a Beállítások füleinek „További beállítások” kártyája.
+- A publikált site JS-t frissíteni kell (`webshop-site.js`: a saját szűrők a szép URL-ben).
+
+### Bővítési pontok a modulokhoz: admin menü, csak admin rendelés-extra (2026-11-27)
+Migrációt NEM igényel.
+- `Extensions\WebshopAdminMenu::add(felirat, cím, sorrend, láthatóság)`: a modulok és a projekt saját menüpontot
+  tehetnek a Webshop admin menüjébe (pl. webshop-pickup: Gyártási lista, Átvételi naptár).
+- Rendelés-extra `admin_only` jelöléssel (pl. a nap kapacitás-figyelmeztetése): csak az admin rendelésnézetben és az
+  admin-értesítőben látszik (`WebshopOrder::displayExtras($forAdmin)`, partial `wsExtrasAdmin`).
+
+### Pénztár szakaszokból (bővítési terv 4. lépés, 2026-11-27)
+Migrációt NEM igényel; a pénztár kinézete változatlan (a régi és az új HTML karakterre egyezik).
+- `Checkout\WebshopCheckoutSection` + `WebshopCheckoutSections` (register / remove / move / showSteps, config
+  `checkout_sections`, `checkout_steps`): a pénztár szakaszlistából épül fel, a projekt és a modulok cserélhetnek,
+  kivehetnek, áthelyezhetnek vagy beszúrhatnak szakaszt a `checkout/index` lemásolása nélkül.
+- A pénztár validációja a vezérlőből a szakaszokba költözött (`rules()`, `prepare()`, `messages()`): csak a látható
+  szakaszok szabályai érvényesek. Az ÁSZF és az adatkezelés elfogadása `accepted` szabály lett (ugyanazzal az
+  üzenettel), így a többi mezőhibával EGYÜTT jelenik meg, nem előtte külön.
+- Számozott lépésjelző (`partials/steps`), a lépések a `stepTitle()`-lel rendelkező szakaszokból.
+- A szállítási cím doboza a `site_checkout_shipping_enabled` `1` értékére is megjelenik (eddig csak `true`-ra, a
+  validáció viszont mindkettőre kérte a címet).
+
+### Statisztika: rendelések és látogatások (bővítési terv 3b és 6b, 2026-11-27)
+Migrációt NEM igényel. Új menüpont: Webshop › Statisztika (`/webshop/statistics`, a Webshop jog nyitja).
+- **Rendelések fül**: időszak-választó gyorsgombokkal; csempék az előző ugyanilyen hosszú időszakhoz mérve (rendelések,
+  végösszeg, kosárérték, tételek, darab, bruttó és nettó tételösszeg az áfakulcs szerint, szállítási és kezelési díj,
+  kupon, egyéb módosító sorok, lemondott, sikertelen, ajánlatkérés); rendelésszám, végösszeg és kosárérték havonta és
+  naponta (93 napnál hosszabb időszakban hetente); megoszlások (szállítási és fizetési mód, ország, megye az
+  irányítószámból, település, cég / magánszemély, regisztrált / vendég, új / visszatérő, státusz, típus, nyelv,
+  érkezési forrás); toplisták (termék bevétel és darab szerint, kategória).
+- **Látogatások fül** a core látogatásnaplójából (`page_visits`; régebbi core-on üres): látogatók, oldalletöltések,
+  oldal / látogató, konverzió, bevétel látogatónként, robotok; havi és napi grafikon; a hét napjai, órák, oldaltípus,
+  forrás, eszköz, robottípus; forrásonkénti konverziós arány és látogatónkénti bevétel. IP-címet nem használ.
+- **Mutató-regiszter**: `Statistics\WebshopStatistic` + `WebshopStatistics::register()` / `config('webshop.statistics')`
+  — a projekt és a modulok saját mutatót adhatnak hozzá; a hibás mutató csak a saját kártyáját üríti ki.
+- Grafikonok: ApexCharts 3.54.1 (jsDelivr), `public/packages/webshop/admin/js/webshop-statistics.js` — **a publikált
+  admin JS-t és CSS-t frissíteni kell** (`vendor:publish --tag=webshop-assets --force` vagy a fájlok másolása).
+- A Termékmezők menüpont kikerült a bal menüből: a Termékek listaoldalán lévő „Termékmezők” gomb vezet oda.
+
+### Javítások a böngészős próbából (2026-11-27)
+- Termékmező hibája: a mező alatti hibaüzenet osztálycserével jelenik meg (a `hidden` attribútumot a Bootstrap
+  `d-block !important`-ja felülírta, így üresen is látszott); hibánál az első hibás mezőhöz görget — a mobil ragadós
+  Kosárba-sávról indítva a mezők a képernyőn kívül voltak.
+- Admin: a csomag zöld/piros visszajelzés-sávja (`admin/webshop/partials/alerts`) elmarad, ha a core mentési toastja
+  (`wn_toast`) ugyanarról a mentésről már szól — eddig a két visszajelzés duplán jelent meg.
+
+### Szabályok, események, rendelés-extrák, admin-értesítő (bővítési terv 3. lépés, 2026-11-27)
+Migrációt IGÉNYEL (`2026_11_27_WEBSHOP_add_extra_data_to_orders`). Részletek és példák: README › Bővítési pontok.
+- **Webshop-szabályok** (`Extensions\WebshopRule`, bejegyzés: `config/webshop.php` › `rules` vagy
+  `WebshopRules::register()`): kosárba tétel elutasítása, módosító sor az összesítőben, szállítási mód elvétele a
+  kosár alapján (a pénztár szűrt listát kap, az admin a teljeset), pénztár-ellenőrzés mezőnként, saját adat a
+  rendelésre, foglalás a rendelés tranzakciójában. `Exceptions\WebshopCheckoutException`: a rendelés visszagörgetődik,
+  a vásárló a konkrét okot látja a mezőnél (minden más hiba továbbra is az általános üzenetet adja).
+- **Rendelés-extrák** (`webshop_orders.extra_data`): a `{label, value}` elemek megjelennek a sikeres oldalon, a
+  fiókban, az admin rendelésnézetben és a részletek-ablakban, a vásárlói és az admin levélben.
+- **Események:** `WebshopOrderCreated`, `WebshopOrderStatusChanged`, `WebshopCartUpdated`.
+- **Értesítés új rendelésről az adminnak** (Beállítások › Pénztár; több cím vesszővel): új `WebshopAdminOrderMail`.
+- A szállítási díj számítása a kosár tételeit, a súlyt és a szállítási címet is átadja a szolgáltatónak
+  (`ShippingRateRequestData::items/weight/shippingData`); a pénztár összesítője az irányítószámot is elküldi.
+- `php artisan webshop:install-extensions`: létrehozza és bejegyzi a projekt `app/Providers/WebshopServiceProvider.php`-ját.
+
+### Összesítő egy helyen, fizetési mód kedvezménye, termékenkénti áfa (bővítési terv 2. lépés, 2026-11-27)
+Migrációt IGÉNYEL (`2026_11_27_WEBSHOP_add_adjustments_and_vat_columns`) és asset-publikálást
+(`vendor:publish --tag=webshop-assets-css --force`: új `.ws-payment-offer` osztály).
+- **`WebshopTotalsService`**: tételek + szállítás + módosító sorok = végösszeg, egy helyen. A rendelés mentése és a
+  pénztár összesítője (új AJAX-végpont: `POST /webshop/checkout/summary`) ugyanezt hívja; a pénztár JS-e már nem
+  számol, csak kirajzolja a szerver sorait. Módosító sor: `['code', 'label', 'amount']`, díjnál pozitív, kedvezménynél
+  negatív. Sorrend: utánvét, kupon, a projekt / modulok sorai (`WebshopTotalsService::registerAdjuster()`), végül a
+  fizetési mód kedvezménye / felára.
+- **Fizetési módonkénti kedvezmény vagy felár** (Beállítások › Pénztár › Fizetési módok): százalék a végösszegből,
+  felirat az összesítőben, és opcionális termékoldali felirat („Kártyával 14 155 Ft (−5%)”). A fizetési kérés
+  végösszege már tartalmazza (mint a kuponnál), a szolgáltatóknak nem kell negatív tétel.
+- A rendelés új `adjustments` oszlopa a szállításon, utánvéten és kuponon túli sorokat őrzi; a `priceBreakdown()`
+  új `adjustments` kulcsa ezeket adja (a régi kulcsok változatlanok). Megjelenik az admin rendelésben, a
+  részletek-ablakban, a levélben, a sikeres oldalon / fiókban, és külön számlatételként.
+- **Termékenkénti áfakulcs** (termékszerkesztő › Ár és kiszerelés; üresen a bolt alapértéke). A rendeléstétel a
+  leadáskor elmenti (`vat_key`), a számla terméksorai ezzel mennek; a szállítás, a díjak és a kedvezmények a bolt
+  alapértékével.
+### Soronkénti termékmezők (bővítési terv 1. lépés, 2026-11-27)
+Migrációt IGÉNYEL (`2026_11_27_WEBSHOP_create_line_fields_tables`) és JS-publikálást
+(`vendor:publish --tag=webshop-assets-js --force`: a `webshop-site.js` változott). A számla tételmegjegyzéséhez
+weboldalnet/commerce-szamlazzhu (Unreleased) kell; nélküle a megjegyzés kimarad, a számla változatlan.
+- **Új admin oldal: Webshop › Termékmezők.** A vásárló a kosárba tételkor tölti ki őket: szöveg (max. hossz, helyőrző),
+  választó (opciónként felárral, negatív is lehet) vagy jelölő (felárral). Hatókör: minden termék, kategóriák (az
+  alkategóriákkal együtt) vagy kiválasztott termékek. A címke, a súgó és az opciók fordíthatók (Fordítások).
+- **Kosársor = termék + a kitöltött mezők**: ugyanaz a torta két felirattal két sor. Mezők nélkül a sor kulcsa
+  továbbra is a termékazonosító, így a régi kosarak és a projektek árnyék-nézetei (`data-id="{{ $productId }}"`)
+  változatlanul működnek. A sor ára a mezők felárával együtt értendő; a készletkorlát a termék összes sorát nézi.
+- A kitöltött mezők látszanak a kosár-lenyílóban, a pénztárban, a sikeres oldalon és a fiókban, az admin
+  rendelésnézetben és a részletek-ablakban, a visszaigazoló levélben, és a számla tételmegjegyzésében.
+  A rendeléstétel új `options` oszlopa a rendeléskori pillanatképet őrzi.
+- Kötelező mezős termék a terméklistáról nem kerül kosárba: a szerver a termékoldal címét adja vissza, és a JS
+  odaviszi a vásárlót (a projektek saját termékkártyáin is). A termékoldal mezőnként mutatja a hibát.
+- `WebshopCartService::add($productId, $quantity, $fieldInput = [])`, `update()` / `remove()` a sor kulcsát kapja
+  (régi hívás termékazonosítóval mezők nélküli sorra továbbra is jó). A `/cart/update` és a `/cart/remove`
+  `line_key`-t is fogad (a `product_id` tartalék).
+- Árnyékolt termékoldalon (`site/webshop/products/show.blade.php` a projektben) a mezőkhöz a projekt
+  nézetébe be kell emelni: `@include('site.webshop.products.partials.line-fields', ['product' => $product])`.
+
+### Honnan érkezett a vásárló + két admin oldal javítása (bővítési terv 0–0b, 2026-11-27)
+Migrációt IGÉNYEL (`2026_11_27_WEBSHOP_add_visit_source_to_orders`). A core oldalán a látogatásnapló bővítése
+(`App\Support\VisitSource`, `2026_11_27_VISITSOURCE_page_visit_source_columns`) a következő core-merge-dzsel jön.
+- **A rendelés megkapja a vásárló érkezési forrását**: `source`, `medium`, `campaign`, `referrer_host`, `landing_page`
+  (a munkamenet első érkezése; UTM → hirdetési kattintás-azonosító → hivatkozó oldal → közvetlen). A core
+  látogatásnaplója a `wn_visit_source` munkamenet-kulcsba teszi; régebbi core-ban a webshop új köztes rétege
+  (`RememberVisitSource`) a webshop első oldalán rögzíti. IP-címet nem tárolunk.
+- Az admin rendelésnézet és a részletek-ablak mutatja az érkezést („Érkezés: newsletter (e-mailből) · kampány: …”).
+- **Javítva:** a Webshop beállítások › Pénztár extrák és › Nyitóoldal 500-at adott (`View [admin.commons.tinymce] not
+  found`): a core TinyMCE-betöltője `admin.commons.tinymce-img-upload`, a többi szerkesztő is azt használja.
+
+## [1.1.10 – 1.1.23] - 2026-11-04
+A korábban [Unreleased] alatt gyűjtött, az 1.1.10–1.1.23 kiadásokban már megjelent tételek.
+
 ### Fordítások — javítások a tesztoldali AI-próbából (az 1.1.22 után)
 Migrációt NEM igényel, csak `composer update` + `vendor:publish --tag=webshop-assets-js --force` (a
 `webshop-translations.js` változott).

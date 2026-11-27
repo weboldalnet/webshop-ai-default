@@ -36,10 +36,33 @@ class WebshopProductController extends Controller
 
         $searchTerm = trim((string) $request->input('q', ''));
 
+        // DJ 7 (2026-11-27): a fejléc-kereső Enterje — nem AJAX-kérés — teljes találati oldalt kap (site_search_page_enabled)
+        if (!$request->ajax() && WebshopSettingsService::getBool('site_search_page_enabled')) {
+            return $this->searchPage($request, $searchTerm);
+        }
+
         if (mb_strlen($searchTerm) < self::SEARCH_MIN_LENGTH) {
             return response('');
         }
 
+        $query = $this->searchQuery($searchTerm);
+
+        $totalCount = (clone $query)->count();
+
+        $products = $query->orderBy('sort_order')->orderBy('id')
+            ->limit(self::SEARCH_LIMIT)
+            ->get();
+
+        return view('site.webshop.partials.search-results', [
+            'searchValue' => $searchTerm,
+            'products' => $products,
+            'resultCount' => $totalCount,
+        ])->render();
+    }
+
+    /** A kereső lekérdezése (a lenyíló és a teljes találati oldal közös feltétele). */
+    private function searchQuery(string $searchTerm)
+    {
         // ILIKE: a Postgres kis-nagybetű független illesztése.
         // A minta-karaktereket escape-eljük, különben a beírt % vagy _ jel
         // mindenre illeszkedne (a % "bármi", a _ "egy tetszőleges karakter").
@@ -48,7 +71,7 @@ class WebshopProductController extends Controller
 
         $siteLocale = WebshopTranslationService::siteLocale();
 
-        $query = WebshopProduct::active()
+        return WebshopProduct::active()
             ->with('category')
             ->where(function ($q) use ($pattern, $siteLocale) {
                 $q->where('name', 'ilike', $pattern)
@@ -66,19 +89,27 @@ class WebshopProductController extends Controller
                         ->where('value', 'ilike', $pattern));
                 }
             });
+    }
 
-        $totalCount = (clone $query)->count();
+    /** Teljes találati oldal (DJ 7): kártyás lista, 30 termék oldalanként, sima lapozó-linkekkel. */
+    private function searchPage(Request $request, string $searchTerm)
+    {
+        $tooShort = mb_strlen($searchTerm) < self::SEARCH_MIN_LENGTH;
+        $products = $tooShort
+            ? null
+            : $this->searchQuery($searchTerm)
+                ->when(WebshopSettingsService::getBool('admin_product_label_assignment_enabled'), fn ($q) => $q->with('label'))
+                ->orderBy('sort_order')->orderBy('id')
+                ->paginate(30)->withQueryString();
 
-        $products = $query->orderBy('sort_order')->orderBy('id')
-            ->limit(self::SEARCH_LIMIT)
-            ->get();
-
-        return view('site.webshop.partials.search-results', [
+        return view('site.webshop.search.index', [
             'searchValue' => $searchTerm,
             'products' => $products,
-            'resultCount' => $totalCount,
-        ])->render();
+            'tooShort' => $tooShort,
+            'minLength' => self::SEARCH_MIN_LENGTH,
+        ]);
     }
+
     /**
      * Termékoldal nem alapnyelven (/en/webshop/product/{slug}): a slug a fordítástáblából, hiányában az eredeti.
      * Az eredeti slugról — ha a terméknek van nyelvi slugja — 301 a nyelvire, hogy nyelvenként egy címe legyen.
@@ -167,10 +198,56 @@ class WebshopProductController extends Controller
 
         $similarProducts = $similarQuery->get();
 
+        /*
+           HB 8 (2026-11-27): ha a saját kategóriában négynél kevesebb hasonló termék van (kis alkategória), a sor a
+           szülő kategória ágából, majd a gyökérkategória ágából egészül ki — így egy egytermékes alkategória
+           termékoldalán sem marad üresen a blokk. A saját kategória termékei maradnak elöl.
+        */
+        if ($similarProducts->count() < 4 && $product->category) {
+            $similarProducts = $this->fillSimilarProducts($product->category, $similarProducts, $ownVariationGroup);
+        }
+
         return view('site.webshop.products.show', [
             'product' => $product,
             'similarProducts' => $similarProducts,
             'isProductPage' => true,
         ]);
+    }
+
+    /**
+     * A hasonló termékek kiegészítése négyig (legfeljebb nyolcig): a szülő kategória ága, utána a gyökérkategória ága;
+     * a már listázott és a saját variációcsoport termékei kimaradnak.
+     */
+    private function fillSimilarProducts(\Weboldalnet\WebshopAiDefault\Models\WebshopCategory $category, $similarProducts, array $exclude)
+    {
+        $scopes = [];
+        if ($category->parent) {
+            $scopes[] = $category->parent;
+        }
+        $root = $category;
+        for ($depth = 0; $root->parent && $depth < 10; $depth++) {
+            $root = $root->parent;
+        }
+        if ($root->id !== $category->id && (!$category->parent || $root->id !== $category->parent->id)) {
+            $scopes[] = $root;
+        }
+
+        $exclude = array_merge($exclude, $similarProducts->pluck('id')->all());
+        foreach ($scopes as $scope) {
+            $more = WebshopProduct::active()
+                ->whereIn('category_id', \Weboldalnet\WebshopAiDefault\Catalog\WebshopCategoryListing::subtreeIds($scope))
+                ->whereNotIn('id', $exclude)
+                ->orderBy('sort_order')->orderBy('id')
+                ->limit(8 - $similarProducts->count())
+                ->when(WebshopSettingsService::getBool('admin_product_label_assignment_enabled'), fn ($q) => $q->with('label'))
+                ->get();
+            $similarProducts = $similarProducts->concat($more)->values();
+            $exclude = array_merge($exclude, $more->pluck('id')->all());
+            if ($similarProducts->count() >= 4) {
+                break;
+            }
+        }
+
+        return $similarProducts;
     }
 }

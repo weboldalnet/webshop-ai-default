@@ -461,3 +461,162 @@ A `stickyCategories` composer korábban csak a GYÖKÉR szintre alkalmazta az `a
 `stickyHeader()` szűrést, az eager-loadolt gyerekek szűretlenül jöttek – vagyis egy
 inaktív vagy a menüből kikapcsolt alkategória is megjelent a lenyílóban. Javítva:
 a gyerek szintek ugyanazt a szűrést és rendezést kapják.
+## Bővítési pontok (ügyfélre szabott logika a csomag módosítása nélkül)
+
+2026-11 óta az ügyfélre szabott webshop-működés a **projektben** készül; a csomaghoz nem kell nyúlni. Az egyetlen
+állandó projektfájl a `app/Providers/WebshopServiceProvider.php` — létrehozása és bejegyzése:
+
+```bash
+php artisan webshop:install-extensions
+```
+
+### Termékmezők (admin: Webshop › Termékek › Termékmezők gomb)
+A vásárló a kosárba tételkor tölti ki: szöveg (pl. „Felirat a tortára”, max. 30 karakter), választó opciónkénti
+felárral (pl. „Új ballon” +2 800 Ft / „Csere ballon”), jelölő felárral. Kód nem kell hozzá. A kosársor kulcsa a
+termék + a kitöltött értékek; az értékek a rendeléstételen (`options`), a levélben és a számla tételmegjegyzésében is
+megjelennek. Árnyékolt termékoldalon: `@include('site.webshop.products.partials.line-fields', ['product' => $product])`.
+
+### Szabályok (`Weboldalnet\WebshopAiDefault\Extensions\WebshopRule`)
+Egy szabály egy kis osztály a projektben (pl. `app/Webshop/Rules`), csak a szükséges horgokkal:
+
+| Horog | Mire jó | Példa |
+|---|---|---|
+| `validateCartLine()` | kosárba tétel elutasítása üzenettel | „egyszerre legfeljebb 5 db” |
+| `adjustments()` | módosító sor az összesítőben (díj +, kedvezmény −) | betétdíj új ballonnál |
+| `filterShippingMethods()` | szállítási mód elvétele a kosár alapján | „ballonos víz csak saját kiszállítással” |
+| `validateCheckout()` | pénztár-ellenőrzés, hiba mezőnként | „legalább 3 ballon rendelésenként” |
+| `orderExtraData()` | saját adat a rendelésre (`extra_data`, `{label, value, data}`) | átvétel helye és ideje |
+| `onOrderCreating()` | foglalás a rendelés tranzakciójában; `WebshopCheckoutException` visszagörget | napi kapacitás zárolással |
+
+```php
+// app/Webshop/Rules/MinimumBalloonsRule.php
+class MinimumBalloonsRule extends \Weboldalnet\WebshopAiDefault\Extensions\WebshopRule
+{
+    public function validateCheckout(array $data, array $cart): array
+    {
+        $count = collect($cart)->where('category_id', 12)->sum('quantity');
+
+        return $count > 0 && $count < 3 ? ['cart' => 'Ballonos vízből legalább 3 db rendelhető.'] : [];
+    }
+}
+
+// app/Providers/WebshopServiceProvider.php › boot()
+\Weboldalnet\WebshopAiDefault\Extensions\WebshopRules::register(\App\Webshop\Rules\MinimumBalloonsRule::class);
+```
+
+A `config/webshop.php` › `rules` listája ugyanígy működik.
+
+### Összesítő (`WebshopTotalsService`)
+Tételek + szállítás + módosító sorok = végösszeg, egy helyen; a pénztár (AJAX: `POST /webshop/checkout/summary`) és a
+rendelés mentése is ezt hívja. Közvetlen módosító: `WebshopTotalsService::registerAdjuster(fn (array $ctx) => [...])`.
+A fizetési módonkénti kedvezmény / felár (pl. kártyás −5%) az adminban állítható (Pénztár › Fizetési módok).
+
+### Saját szállítási mód
+A commerce-core `ShippingManager`-be (`register($code, $provider)`). A díjszámítás (`calculate()`) 2026-11 óta a
+kosár tételeit (`$data->items`), a súlyt és a szállítási címet (`$data->shippingData`) is megkapja — így körzetes,
+darabszám szerinti vagy termékenkénti díj is számolható.
+
+### Események
+`WebshopOrderCreated` (a rendelés tranzakciója után), `WebshopOrderStatusChanged` (bármely státuszváltás),
+`WebshopCartUpdated` (a kosár változása) — `Weboldalnet\WebshopAiDefault\Events`.
+
+### Értesítés az adminnak
+Beállítások › Pénztár › „Értesítés új rendelésről” (vesszővel több cím): ugyanakkor megy, mint a vásárló
+visszaigazolása, és a rendelés-extrákat, a termékmezőket és az érkezési forrást is tartalmazza.
+
+### Statisztika (admin: Webshop › Statisztika)
+Két fül: **Rendelések** (összesítő csempék az előző időszakhoz mérve, havi és napi grafikonok, megoszlások szállítási
+és fizetési mód, ország, megye, település, cég / magánszemély, regisztrált / vendég, új / visszatérő, státusz, típus,
+nyelv és érkezési forrás szerint, toplisták) és **Látogatások** (a core látogatásnaplójából: látogatók,
+oldalletöltések, napok, órák, oldaltípus, forrás, eszköz, robotok, forrásonkénti konverzió). A Webshop jog nyitja.
+IP-címet nem használ. Egy mutató egy osztály (`Weboldalnet\WebshopAiDefault\Statistics\WebshopStatistic`):
+
+```php
+// app/Webshop/Statistics/PickupByShopStatistic.php
+class PickupByShopStatistic extends \Weboldalnet\WebshopAiDefault\Statistics\WebshopStatistic
+{
+    public function key(): string { return 'pickup-by-shop'; }
+    public function title(): string { return 'Átvétel üzletenként'; }
+
+    public function data(\Weboldalnet\WebshopAiDefault\Statistics\WebshopStatContext $context): array
+    {
+        $counts = $context->ordersQuery()->get()->countBy(fn ($order) => $order->extra_data['pickup']['value'] ?? 'Nincs');
+
+        return ['labels' => $counts->keys()->all(), 'values' => $counts->values()->all()];
+    }
+}
+
+// app/Providers/WebshopServiceProvider.php › boot()
+\Weboldalnet\WebshopAiDefault\Statistics\WebshopStatistics::register(\App\Webshop\Statistics\PickupByShopStatistic::class);
+```
+
+Megjelenítés: `chart()` = tiles / line / pie / bar / column, `format()` = count / money / percent / decimal, `tab()` =
+orders / visits; azonos `key()` felülír egy beépített mutatót, a `WebshopStatistics::remove($key)` kivesz egyet.
+A `config/webshop.php` › `statistics` listája ugyanígy működik.
+
+### Pénztár szakaszokból (`Weboldalnet\WebshopAiDefault\Checkout\WebshopCheckoutSection`)
+A pénztár szakaszlistából épül fel (`WebshopCheckoutSections`): kulcs, nézet, hely (`top` a form előtt, `left` /
+`right` a két oszlop, `main` alul saját szélességgel), sorrend, láthatóság és **saját validációs szabályok**. Az alap
+lista a megszokott pénztárt adja ki: `notice_top`, `cart_items` | `personal_data`, `shipping` | `shipping_address`,
+`billing`, `payment` | `qa`, `coupon`, `note`, `notice_bottom`, `summary`.
+
+```php
+// app/Providers/WebshopServiceProvider.php › boot()
+use Weboldalnet\WebshopAiDefault\Checkout\WebshopCheckoutSections;
+
+WebshopCheckoutSections::remove('shipping');                          // nincs szállítási mód
+WebshopCheckoutSections::remove('shipping_address');                  // és szállítási cím
+WebshopCheckoutSections::register(\App\Webshop\Checkout\PickupPlaceSection::class); // új (azonos kulcs: csere)
+WebshopCheckoutSections::move('payment', 40, 'left');                 // áthelyezés
+WebshopCheckoutSections::showSteps();                                 // számozott lépésjelző (config: checkout_steps)
+```
+
+Egy szakasz: `key()`, `view()`, `region()`, `sort()`, `width()`, `visible()`, `viewData()`, `prepare()` (a kérés
+előkészítése validáció előtt, pl. `shipping_method = pickup`), `rules()` + `messages()`, `stepTitle()`. A nézet a
+pénztár összes változóját látja, plusz `$checkoutSection` és `$checkoutStep` (sorszám). Csak a látható szakaszok
+szabályai érvényesek, így egy kivett szakasz mezői nem kötelezők.
+
+### Termékoldal szakaszokból (`Weboldalnet\WebshopAiDefault\Catalog\WebshopProductPage`)
+A termékoldal szakaszai (`products/sections/*`): top `heading` | main `gallery`, `details`, `buy` | after_main
+`sticky_buy` | wide `extra_gallery` | bottom `tabs`, `related`, `similar`. Beszúrási pontok: `heading.after`,
+`buy.after_price`, `buy.before_actions`, `buy.after_actions`.
+
+```php
+WebshopProductPage::section('allergens', 'webshop.product.allergens', 'bottom', 15); // új szakasz a fülek után
+WebshopProductPage::replace('details', 'webshop.product.details');                   // egy szakasz saját nézete
+WebshopProductPage::remove('similar');
+WebshopProductPage::slot('buy.after_price', 'webshop.product.delivery-info');        // beszúrás a vásárlás dobozba
+```
+
+### Jelvények (`Catalog\WebshopBadges`)
+`WebshopBadges::register(fn ($product, $context) => [['label' => '…', 'short' => '…', 'icon' => 'fa-…', 'tone' => 'light']])`
+— a termékkártyán (`card`, rövid felirat) és a termékoldalon (`page`). Beépített, kapcsolható: „Népszerű”.
+
+### Szűrők és rendezések a kategóriaoldalon (`Catalog\WebshopCatalog`)
+Saját szűrő: a `Catalog\WebshopCatalogFilter` leszármazottja (nézet a szűrő-oszlopba + `apply($query, $filters)`), és
+`WebshopCatalog::filter(...)`. Egyszerű nevű mezői (pl. `price_min`) a megosztható URL-be is bekerülnek
+(`;price_min-1000`). Saját rendezés: `WebshopCatalog::sort('key', 'Felirat', fn ($query) => …)`. Beépített,
+kapcsolható: ár-szűrő (`site_filter_price_enabled`), népszerűség szerinti rendezés (`site_sort_popular_enabled`).
+
+### Beállítás-séma (`Settings\WebshopSettingsSchema`)
+Egy új beállításhoz egy bejegyzés: `WebshopSettingsSchema::add('categories', 'kulcs', 'Felirat', 'toggle', false, 'Súgó')`
+— a Beállítások megadott fülén a „További beállítások” kártyán jelenik meg, a mentés és az alapérték is innen jön.
+
+## Kapcsolható bolt-funkciók (2026-11-27, alapból mind kikapcsolva)
+A Beállítások füleinek „További beállítások” kártyáján. Kikapcsolva a bolt a régi módon működik.
+
+| Kapcsoló | Fül | Mit csinál |
+|---|---|---|
+| `product_sale_end_enabled` — Akció lejárata | Termékek | A termék szerkesztőjében az akció utolsó napja; a `webshop:expire-sales` (ütemezve 00:05, `WEBSHOP_EXPIRE_SALES_SCHEDULE`) utána törli az akciós árat. Migráció: `2026_11_27_WEBSHOP_add_sale_ends_at_to_products`. |
+| `category_parent_lists_products` — Szülő kategória terméklistája | Kategóriák | Az alkategóriás kategória is terméklista: a saját és az aktív leszármazottak termékei, a leszármazottak szűrőivel; fölötte az alkategóriák gyorsválasztója (`Catalog\WebshopCategoryListing`). |
+| `site_shop_showcase` — Bemutató mód | Webshop oldal | Nincs kosár, pénztár, fiók, összehasonlítás és kupon (gombok elrejtve, útvonalak 404 — `Http\Middleware\ShowcaseGate`, `Support\WebshopShopMode`). A fizetés eredménye és az elállás a korábbi rendelésekhez elérhető marad. |
+| `site_product_prices_sale_only` — Csak az akciós ár látszik | Webshop oldal | Kikapcsolt „Árak megjelenítése” mellett az akciós termékek ára mégis látszik (`Support\WebshopPriceVisibility`). |
+| `site_sales_page_enabled` — Akciós termékek oldala | Webshop oldal | `/webshop/akciok` (angolul `/en/webshop/sales`): minden hirdethető akciós termék, szűrőkkel, rendezéssel, szép URL-lel. A menübe a menüszerkesztőben vehető fel. |
+| `site_search_page_enabled` — Keresési találati oldal | Webshop oldal | A fejléc-keresőben Enterre teljes találati oldal (`/webshop/kereses?q=…`); a lenyíló öt találat fölött ide linkel. |
+| `site_cart_page_enabled` — Külön kosároldal | Webshop oldal | `/webshop/kosar`: tételek, mennyiség, törlés, tovább a pénztárba; a mini kosár és a „kosárba tettük” ablak ide visz. |
+
+Mindig érvényes: a termékoldal „Hasonló termékek” sora négynél kevesebb saját kategóriás terméknél a szülő kategória,
+majd a gyökérkategória ágából egészül ki.
+
+Kategória nélküli terméklistán (akciós oldal) csak a `visibleWithoutCategory()`-t igaznak mondó saját szűrők jelennek
+meg (beépítetten az ár-szűrő): `WebshopCatalog::listingFilters()`.

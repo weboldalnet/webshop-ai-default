@@ -191,6 +191,15 @@ class WebshopCommerceService
      * Visszaadja az engedélyezett szállítási módokat az admin beállítások szerint szűrve.
      * Ha a "Szállítási lehetőségek" nincs bekapcsolva, üres tömböt ad vissza.
      */
+    /**
+     * A pénztárban a kosárra választható szállítási módok (2026-11-27): a bekapcsolt módok, a webshop-szabályok
+     * szűrésével (pl. „ballonos víz csak saját kiszállítással”). Az admin és minden más hívó a szűretlen listát kéri.
+     */
+    public static function getCheckoutShippingMethods(array $cart): array
+    {
+        return \Weboldalnet\WebshopAiDefault\Extensions\WebshopRules::filterShippingMethods(self::getAvailableShippingMethods(), $cart);
+    }
+
     public static function getAvailableShippingMethods(): array
     {
         // Ha a szállítási lehetőségek nincs bekapcsolva, ne jelenjenek meg
@@ -348,9 +357,10 @@ class WebshopCommerceService
      *
      * @return array<string, array{label: string, methods: array<string, string>}>
      */
-    public static function getAvailableShippingMethodsGrouped(): array
+    public static function getAvailableShippingMethodsGrouped(?array $cart = null): array
     {
-        $methods = self::getAvailableShippingMethods();
+        // a pénztár a kosárra szűrt listát kéri (webshop-szabályok), minden más hívó a teljeset
+        $methods = $cart === null ? self::getAvailableShippingMethods() : self::getCheckoutShippingMethods($cart);
         $groups = [];
 
         foreach (self::SHIPPING_GROUPS as $kind => $group) {
@@ -777,7 +787,12 @@ class WebshopCommerceService
         }
     }
 
-    public static function calculateShippingCost(?string $shippingMethod, float $itemsTotal, string $currency = 'HUF'): float
+    /**
+     * @param array      $items        a kosár sorai — a saját díjazású szállítási mód (pl. körzetes kiszállítás
+     *                                 darabszám szerinti díjjal, termékenkénti futárdíj) ebből számolhat (2026-11-27)
+     * @param array|null $shippingData a szállítási cím (irányítószám, település), ha már ismert
+     */
+    public static function calculateShippingCost(?string $shippingMethod, float $itemsTotal, string $currency = 'HUF', array $items = [], ?array $shippingData = null): float
     {
         if (!$shippingMethod || !self::isAvailable()) {
             return 0.0;
@@ -785,12 +800,20 @@ class WebshopCommerceService
 
         self::applyFlatRateSettings();
 
+        $weight = 0.0;
+        foreach ($items as $item) {
+            $weight += (float) ($item['weight'] ?? 0) * (int) ($item['quantity'] ?? 0);
+        }
+
         try {
             $service = app(\Weboldalnet\CommerceCore\Services\ShippingService::class);
             $result = $service->calculate($shippingMethod, \Weboldalnet\CommerceCore\Data\ShippingRateRequestData::fromArray([
                 'shipping_method' => $shippingMethod,
                 'cart_total' => $itemsTotal,
                 'currency' => $currency,
+                'items' => array_values($items),
+                'weight' => $weight > 0 ? $weight : null,
+                'shipping_data' => $shippingData,
             ]));
 
             if (!$result || !$result->success) {

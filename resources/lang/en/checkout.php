@@ -109,6 +109,8 @@ return [
         'free' => 'Free',
         'cod_fee' => 'Cash on delivery fee',
         'coupon_discount' => 'Coupon discount',
+        'payment_discount' => 'Payment method discount (:percent%)',
+        'payment_fee' => 'Payment method surcharge (:percent%)',
         'total_due' => 'Total to pay',
         // JOGI SZÖVEG — az angol változatot jogásznak ellenőriznie kell
         'tos_default' => 'I accept the General Terms and Conditions',
@@ -213,5 +215,13 @@ return [
         'retry_started' => 'Payment started.',
         'retry_failed' => 'The payment could not be restarted.',
         'retry_error' => 'An error occurred while restarting the payment.',
+    ],
+    // numbered step indicator (WebshopCheckoutSections::showSteps), 2026-11-27
+    'steps' => [
+        'label' => 'Order steps',
+        'personal' => 'Your details',
+        'shipping' => 'Delivery',
+        'billing' => 'Billing',
+        'payment' => 'Payment',
     ],
 ];

@@ -278,7 +278,9 @@ class WebshopUserService
                 continue;
             }
 
-            $added = WebshopCartService::add((int) $item->product_id, $quantity);
+            // a soronkénti termékmezők értékeivel (felirat stb.); ha a mező azóta megváltozott, az add() elutasítja
+            $fieldInput = collect((array) $item->options)->mapWithKeys(fn ($option) => [(int) $option['field_id'] => $option['value']])->all();
+            $added = WebshopCartService::add((int) $item->product_id, $quantity, $fieldInput);
 
             if ($added <= 0) {
                 $result['unavailable'][] = $item->product_name;

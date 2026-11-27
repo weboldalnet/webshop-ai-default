@@ -49,6 +49,11 @@
                 </div>
             @endforeach
 
+            {{-- saját szűrők (Catalog\WebshopCatalog, 2026-11-27): pl. ár, előrendelési idő --}}
+            @foreach(\Weboldalnet\WebshopAiDefault\Catalog\WebshopCatalog::listingFilters($category ?? null) as $wsCatalogFilter)
+                @include($wsCatalogFilter->view())
+            @endforeach
+
             <button type="button" class="btn btn-outline-danger btn-sm btn-block mt-3 js-filter-clear">
                 <i class="fa fa-times"></i> {{ __('webshop::catalog.filter.clear') }}
             </button>

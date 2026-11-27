@@ -9,7 +9,7 @@
     nem az alapár. A $showPriceNote (termékoldal) ezt szövegesen is kiírja.
     Opcionális: $showUnitPrice (alapértelmezés: igen) – egységár (Ft/kg, Ft/l …).
 --}}
-@if(($ws['site_product_prices_visible'] ?? 'true') === 'true')
+@if(\Weboldalnet\WebshopAiDefault\Support\WebshopPriceVisibility::visible($product))
     <div class="ws-product-price-box ws-nowrap {{ $priceWrapClass ?? '' }}">
         @if($product->hasActiveSale())
             <span class="text-dark" style="text-decoration: line-through;" title="{{ __('webshop::product.price.reference_title') }}">{{ WsFormat::money($product->referencePrice()) }}</span>
@@ -22,6 +22,12 @@
         @endif
         @if($showUnitPrice ?? true)
             @include('site.webshop.partials.unit-price', ['product' => $product])
+        @endif
+        {{-- A fizetési mód kedvezményes ára (pl. „Kártyával 14 155 Ft (−5%)”), ha az adminban van termékoldali felirata --}}
+        @if(($showPaymentOffer ?? false) && ($wsOffer = \Weboldalnet\WebshopAiDefault\Services\Webshop\WebshopTotalsService::productOffer($product->sellingPrice())))
+            <span class="ws-payment-offer fs-14 mt-1">
+                {{ __('webshop::product.price.payment_offer', ['label' => $wsOffer['label'], 'price' => WsFormat::money($wsOffer['price']), 'percent' => $wsOffer['percent']]) }}
+            </span>
         @endif
     </div>
 @endif

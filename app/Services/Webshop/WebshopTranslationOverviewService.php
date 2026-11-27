@@ -35,6 +35,8 @@ class WebshopTranslationOverviewService
         'document' => ['search' => ['name'], 'active' => true, 'with' => ['product'], 'order' => 'product_id'],
         'custom_content' => ['search' => ['title'], 'active' => true, 'with' => [], 'order' => 'id'],
         'home_block' => ['search' => ['title'], 'active' => true, 'with' => [], 'order' => 'sort_order'],
+        'line_field' => ['search' => ['label', 'placeholder'], 'active' => true, 'with' => [], 'order' => 'sort_order'],
+        'line_field_option' => ['search' => ['label'], 'active' => false, 'with' => ['field'], 'order' => 'line_field_id'],
     ];
 
     /** @return array<string, string> típus => felirat */
@@ -220,6 +222,8 @@ class WebshopTranslationOverviewService
                 return trim(implode(' · ', array_filter([$record->type, $record->checkout_mode, $record->payment_method, $record->shipping_method])));
             case 'home_block':
                 return $record->type;
+            case 'line_field_option':
+                return $record->field?->untranslated('label');
             case 'setting':
                 return 'ÁSZF és adatvédelem (felirat, fájl / link), pénztár-értesítők, nyitóoldal SEO, számlatételek, termékinformációk alapértékei';
             default:
@@ -249,6 +253,8 @@ class WebshopTranslationOverviewService
             'gallery_image', 'document' => $record->product_id ? route('admin.webshop.products.edit', $record->product_id) : null,
             'custom_content' => route('admin.webshop.extra-settings.custom-contents.index'),
             'home_block' => route('admin.webshop.extra-settings.home-page.index'),
+            'line_field' => route('admin.webshop.line-fields.edit', $id),
+            'line_field_option' => route('admin.webshop.line-fields.edit', $record->line_field_id),
             'setting' => route('admin.webshop.extra-settings.index'),
             default => null,
         };

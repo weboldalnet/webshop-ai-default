@@ -17,9 +17,13 @@
     Ez a részlet csak bekapcsolt keresőnél kerül ki (a feltétel a
     global-btn-items.blade.php-ban van), így a JS is csak akkor töltődik le.
 --}}
-<div class="ws-search-container" data-url="{{ WsUrl::route('site.webshop.products.search') }}">
+{{-- data-page-url: bekapcsolt teljes találati oldalnál (DJ 7) az Enter oda visz --}}
+<div class="ws-search-container" data-url="{{ WsUrl::route('site.webshop.products.search') }}"
+     @if(\Weboldalnet\WebshopAiDefault\Services\Webshop\WebshopSettingsService::getBool('site_search_page_enabled')) data-page-url="{{ WsUrl::route('site.webshop.products.search') }}" @endif>
+    {{-- a találati oldalon (DJ 7) a keresett szó a mezőben marad --}}
     <input type="text"
            class="form-control ws-search-input h-100 border-0"
+           value="{{ request()->routeIs('site.webshop.products.search', 'site.webshop.*.products.search') ? request('q') : '' }}"
            placeholder="{{ trans_choice('webshop::catalog.search.placeholder', 3, ['count' => 3]) }}"
            autocomplete="off"
            aria-label="{{ __('webshop::catalog.search.label') }}">

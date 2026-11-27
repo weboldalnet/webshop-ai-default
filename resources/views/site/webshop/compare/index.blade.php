@@ -57,7 +57,7 @@
                         </tr>
                     @endforeach
 
-                    @if(($ws['site_product_prices_visible'] ?? 'true') === 'true')
+                    @if(\Weboldalnet\WebshopAiDefault\Support\WebshopPriceVisibility::anyVisible())
                         <tr>
                             <th class="bg-light">{{ __('webshop::catalog.compare.price') }}</th>
                             @foreach($products as $product)
@@ -66,10 +66,12 @@
                                     @if($product->hasActiveSale())
                                         <div class="text-muted small" style="text-decoration: line-through;" title="{{ __('webshop::product.price.reference_title') }}">{{ WsFormat::money($product->referencePrice()) }}</div>
                                         <div class="text-danger h5">{{ WsFormat::money($product->sale_price) }}</div>
-                                    @else
+                                    @elseif(\Weboldalnet\WebshopAiDefault\Support\WebshopPriceVisibility::allVisible())
                                         <div class="h5">{{ WsFormat::money($product->sellingPrice()) }}</div>
                                     @endif
-                                    @include('site.webshop.partials.unit-price', ['product' => $product])
+                                    @if(\Weboldalnet\WebshopAiDefault\Support\WebshopPriceVisibility::visible($product))
+                                        @include('site.webshop.partials.unit-price', ['product' => $product])
+                                    @endif
                                 </td>
                             @endforeach
                         </tr>

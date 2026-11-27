@@ -101,6 +101,13 @@
                 resultsBox.classList.add('d-none');
                 input.blur();
             }
+
+            // Enter: teljes találati oldal (DJ 7), ha a bolt bekapcsolta (data-page-url)
+            var pageUrl = container.getAttribute('data-page-url');
+            if (e.key === 'Enter' && pageUrl && input.value.trim().length >= MIN_LENGTH) {
+                e.preventDefault();
+                window.location.href = pageUrl + '?q=' + encodeURIComponent(input.value.trim());
+            }
         });
     }
 

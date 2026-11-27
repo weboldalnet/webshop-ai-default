@@ -18,5 +18,10 @@
         @if(isset($product))
             <li class="breadcrumb-item active" aria-current="page text-dark">{{ $product->name }}</li>
         @endif
+
+        {{-- kategória nélküli webshop-oldal (akciók, keresés, kosár) saját címe --}}
+        @if(!isset($category) && !isset($product) && !empty($wsBreadcrumbTitle))
+            <li class="breadcrumb-item active" aria-current="page">{{ $wsBreadcrumbTitle }}</li>
+        @endif
     </ol>
 </nav>

@@ -9,6 +9,7 @@ return [
         'short_desc' => 'Short description',
         'properties' => 'Specifications',
         'buy' => 'Buy',
+        'showcase' => 'Product information',
         'related' => 'Related products',
         'similar' => 'Similar products',
         'gallery_prev' => 'Previous images',
@@ -40,6 +41,7 @@ return [
 
     // JOGI SZÖVEG — az angol változatot jogásznak ellenőriznie kell (Omnibusz-ár, 98/6/EK irányelv 6a. cikk)
     'price' => [
+        'payment_offer' => ':label :price (:percent)',
         'reference_title' => 'Lowest price in the 30 days before the discount',
         'reference_note' => 'Struck-through price: the lowest price in the 30 days before the discount.',
     ],
@@ -94,5 +96,13 @@ return [
         'continue' => 'Continue shopping',
         'send_quote' => 'Send quote request',
         'place_order' => 'Place order',
+    ],
+
+    'line_fields' => [
+        'optional' => 'optional',
+    ],
+    // termékjelvények (Catalog\WebshopBadges, 2026-11-27)
+    'badges' => [
+        'popular' => 'Popular',
     ],
 ];

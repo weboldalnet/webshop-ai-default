@@ -67,6 +67,8 @@
                     {{ \Weboldalnet\WebshopAiDefault\Services\Webshop\Commerce\WebshopCommerceService::getShippingMethodLabel($order->shipping_method) }}
                 </dd>
             @endif
+            {{-- a szabályok és modulok adata, pl. az átvétel helye és ideje (WebshopRule::orderExtraData) --}}
+            @include('site.webshop.partials.order-extras', ['wsExtrasOrder' => $order, 'wsExtrasStyle' => 'rows'])
 
             {{-- Csomagkövetés: csak akkor, ha a futárszolgálat már adott azonosítót --}}
             @if($order->shipment && $order->shipment->tracking_number)

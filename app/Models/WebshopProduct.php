@@ -71,12 +71,16 @@ class WebshopProduct extends Model
         'primary_image', 'primary_image_thumb', 'sku',
         'stock_enabled', 'stock_quantity', 'price', 'sale_price', 'is_active', 'sort_order', 'weight',
         'unit_quantity', 'unit_measure', 'legal_info',
+        // áfakulcs (WebshopInvoiceRequestFactory::VAT_KEYS); üresen a bolt alapértéke
+        'vat_key',
+        // az akció utolsó napja (HB 1, webshop:expire-sales)
+        'sale_ends_at',
     ];
 
     protected $casts = [
         'category_id' => 'integer', 'label_id' => 'integer', 'stock_enabled' => 'boolean', 'stock_quantity' => 'integer',
         'price' => 'float', 'sale_price' => 'float', 'is_active' => 'boolean', 'sort_order' => 'integer',
-        'sale_reference_price' => 'float', 'sale_started_at' => 'datetime',
+        'sale_reference_price' => 'float', 'sale_started_at' => 'datetime', 'sale_ends_at' => 'date',
         'unit_quantity' => 'float', 'legal_info' => 'array',
     ];
 
@@ -127,6 +131,17 @@ class WebshopProduct extends Model
     }
 
     /**
+     * Hirdethető akcióban lévő termékek (2026-11-27, HB 7: akciós termékek oldala) — a hasActiveSale() SQL-megfelelője:
+     * van pozitív akciós ár, és az a referenciaárnál (30 napos legalacsonyabb ár, annak hiányában a listaár) alacsonyabb.
+     */
+    public function scopeOnSale($query)
+    {
+        return $query->whereNotNull('webshop_products.sale_price')
+            ->where('webshop_products.sale_price', '>', 0)
+            ->whereRaw('COALESCE(NULLIF(webshop_products.sale_reference_price, 0), webshop_products.price) > webshop_products.sale_price');
+    }
+
+    /**
      * Egy variációcsoportból CSAK a képviselőt hagyja meg a listában.
      *
      * A variációk ugyanannak a terméknek a változatai (szín, méret), ezért a
@@ -139,15 +154,20 @@ class WebshopProduct extends Model
      * választás determinisztikus, és nem ugrál lista-újratöltésenként.
      *
      * A variációval NEM rendelkező termékeket nem érinti.
+     *
+     * $onlyOnSale (HB 7, akciós oldal): a képviselő az akciós tagok közül kerül ki — különben egy akciós változat
+     * eltűnne a listáról, ha a csoport nem akciós tagja a képviselő.
      */
-    public function scopeVariationRepresentative($query)
+    public function scopeVariationRepresentative($query, bool $onlyOnSale = false)
     {
-        return $query->whereNotExists(function ($sub) {
+        return $query->whereNotExists(function ($sub) use ($onlyOnSale) {
             $sub->selectRaw('1')
                 ->from('public.webshop_product_variations as wpv')
                 ->join('public.webshop_products as wp2', 'wp2.id', '=', 'wpv.variation_product_id')
                 ->whereColumn('wpv.product_id', 'webshop_products.id')
                 ->where('wp2.is_active', true)
+                ->when($onlyOnSale, fn ($q) => $q->whereNotNull('wp2.sale_price')->where('wp2.sale_price', '>', 0)
+                    ->whereRaw('COALESCE(NULLIF(wp2.sale_reference_price, 0), wp2.price) > wp2.sale_price'))
                 ->where(function ($q) {
                     $q->whereColumn('wp2.sort_order', '<', 'webshop_products.sort_order')
                         ->orWhere(function ($q2) {

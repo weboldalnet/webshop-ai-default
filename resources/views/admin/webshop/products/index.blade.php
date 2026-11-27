@@ -15,8 +15,11 @@
             <div class="col-lg-12 text-center">
                 <a href="{{ route('admin.webshop.products.create') }}" class="btn btn-primary fs-18 font-weight-bold mr-2"><i class="fa fa-plus"></i> Új termék</a>
                 @if(($ws['site_product_reviews_enabled'] ?? 'false') === 'true')
-                    <a href="{{ route('admin.webshop.products.all-reviews') }}" class="btn btn-outline-info fs-18 font-weight-bold"><i class="fa fa-comments"></i> Vélemények</a>
+                    <a href="{{ route('admin.webshop.products.all-reviews') }}" class="btn btn-outline-info fs-18 font-weight-bold mr-2"><i class="fa fa-comments"></i> Vélemények</a>
                 @endif
+                {{-- A termékmezőknek nincs külön menüpontja: innen érhetők el (2026-11-27) --}}
+                <a href="{{ route('admin.webshop.line-fields.index') }}" class="btn btn-outline-primary fs-18 font-weight-bold"><i class="fa-solid fa-pen-to-square"></i> Termékmezők</a>
+                <span class="d-block text-muted fs-14 mt-2">Termékmezők: a vásárló a kosárba tételkor tölti ki őket, pl. felirat a tortára vagy feláras választó.</span>
             </div>
         </div>
 

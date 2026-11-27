@@ -12,6 +12,7 @@ return [
         'short_desc' => 'Rövid leírás',
         'properties' => 'Tulajdonságok',
         'buy' => 'Vásárlás',
+        'showcase' => 'Termékinformáció',
         'related' => 'Kapcsolódó termékek',
         'similar' => 'Hasonló termékek',
         'gallery_prev' => 'Előző képek',
@@ -46,6 +47,8 @@ return [
 
     // Akciós ár (partials/product-price, search-results, categories/partials/product-table, compare/index)
     'price' => [
+        // a fizetési mód kedvezményes ára a termékoldalon, pl. „Kártyával 14 155 Ft (−5%)” (WebshopTotalsService::productOffer)
+        'payment_offer' => ':label :price (:percent)',
         'reference_title' => 'Az akciót megelőző 30 nap legalacsonyabb ára',
         'reference_note' => 'Áthúzott ár: az akciót megelőző 30 nap legalacsonyabb ára.',
     ],
@@ -102,5 +105,14 @@ return [
         'continue' => 'Tovább vásárolok',
         'send_quote' => 'Ajánlatkérés küldése',
         'place_order' => 'Rendelés leadása',
+    ],
+
+    // Soronkénti termékmezők a termékoldalon (2026-11-27)
+    'line_fields' => [
+        'optional' => 'nem kötelező',
+    ],
+    // termékjelvények (Catalog\WebshopBadges, 2026-11-27)
+    'badges' => [
+        'popular' => 'Népszerű',
     ],
 ];

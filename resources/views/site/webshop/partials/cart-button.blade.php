@@ -1,3 +1,5 @@
+{{-- bemutató módban (HB 3) nincs kosár — a projekt mobil fejléce is ezt húzza be --}}
+@if(\Weboldalnet\WebshopAiDefault\Support\WebshopShopMode::selling())
 <div class="ws-global-btn-item ws-cart-wrapper" style="">
     <div class="dropdown">
         <button class="btn btn-primary ws-cart-button" type="button" data-toggle="dropdown">
@@ -13,3 +15,4 @@
         </div>
     </div>
 </div>
+@endif

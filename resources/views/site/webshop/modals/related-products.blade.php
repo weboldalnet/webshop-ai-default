@@ -39,7 +39,7 @@
                                                         </span>
                                                     </div>
                                                 @endif
-                                                @if(($ws['site_product_prices_visible'] ?? 'true') === 'true')
+                                                @if(\Weboldalnet\WebshopAiDefault\Support\WebshopPriceVisibility::visible($rel))
                                                     @include('site.webshop.partials.product-price', [
                                                         'product' => $rel,
                                                         'priceSize' => 'small',
@@ -60,8 +60,12 @@
             </div>
             <div class="modal-footer bg-light">
                 <button type="button" class="btn btn-outline-secondary fw-600" data-dismiss="modal">{{ __('webshop::product.added_modal.continue') }}</button>
-                <a href="{{ WsUrl::route('site.webshop.checkout.index') }}" class="btn btn-success fw-600 px-4">
-                    @if(($ws['site_checkout_mode'] ?? 'order') === 'quote')
+                {{-- bekapcsolt kosároldalnál (DJ 8) a kosároldalra, különben a pénztárba --}}
+                @php($wsToCartPage = ($ws['site_cart_page_enabled'] ?? 'false') === 'true')
+                <a href="{{ $wsToCartPage ? WsUrl::route('site.webshop.cart.index') : WsUrl::route('site.webshop.checkout.index') }}" class="btn btn-success fw-600 px-4">
+                    @if($wsToCartPage)
+                        {{ __('webshop::cart.dropdown.view_cart') }}
+                    @elseif(($ws['site_checkout_mode'] ?? 'order') === 'quote')
                         {{ __('webshop::product.added_modal.send_quote') }}
                     @else
                         {{ __('webshop::product.added_modal.place_order') }}

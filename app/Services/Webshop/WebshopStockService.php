@@ -171,8 +171,15 @@ class WebshopStockService
 
         $errors = [];
 
+        // Termékenként összesítve: egy terméknek több kosársora is lehet (pl. eltérő felirattal, 2026-11-27)
+        $quantities = [];
         foreach ($cartRows as $rowKey => $row) {
-            $product = WebshopProduct::find($row['product_id'] ?? $rowKey);
+            $productId = (int) ($row['product_id'] ?? $rowKey);
+            $quantities[$productId] = ($quantities[$productId] ?? 0) + (int) ($row['quantity'] ?? 0);
+        }
+
+        foreach ($quantities as $productId => $quantity) {
+            $product = WebshopProduct::find($productId);
 
             if (!self::isLimited($product)) {
                 continue;
@@ -180,7 +187,7 @@ class WebshopStockService
 
             $available = self::available($product);
 
-            if ($available < (int) ($row['quantity'] ?? 0)) {
+            if ($available < $quantity) {
                 $errors[$product->name] = $available;
             }
         }

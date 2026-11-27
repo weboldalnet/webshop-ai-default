@@ -16,7 +16,7 @@
             @foreach($cardProps as $pc)
                 <th>{{ $pc->name }}</th>
             @endforeach
-            @if(($ws['site_product_prices_visible'] ?? 'true') === 'true')
+            @if(\Weboldalnet\WebshopAiDefault\Support\WebshopPriceVisibility::anyVisible())
                 <th>{{ __('webshop::catalog.list.price') }}</th>
             @endif
             <th class="text-right"></th>
@@ -46,7 +46,7 @@
                         </a>
                     @endif
                     <div class="d-flex align-items-center">
-                        @if(($ws['site_product_prices_visible'] ?? 'true') === 'true' && $product->sale_price && $product->discount_percentage > 0)
+                        @if(\Weboldalnet\WebshopAiDefault\Support\WebshopPriceVisibility::visible($product) && $product->sale_price && $product->discount_percentage > 0)
                             <div class=" badge badge-danger mr-1" style="font-size: 0.7rem; vertical-align: middle;">
                                 -{{ $product->discount_percentage }}%
                             </div>
@@ -72,19 +72,23 @@
                         @endforeach
                     </td>
                 @endforeach
-                @if(($ws['site_product_prices_visible'] ?? 'true') === 'true')
+                @if(\Weboldalnet\WebshopAiDefault\Support\WebshopPriceVisibility::anyVisible())
                     <td class="ws-nowrap">
                         {{-- Áthúzott ár: az akciót megelőző 30 nap legalacsonyabb ára (Omnibusz) --}}
                         @if($product->hasActiveSale())
                             <div class="text-muted small" style="text-decoration: line-through;" title="{{ __('webshop::product.price.reference_title') }}">{{ WsFormat::money($product->referencePrice()) }}</div>
                             <div class="text-danger font-weight-bold">{{ WsFormat::money($product->sale_price) }}</div>
-                        @else
+                        @elseif(\Weboldalnet\WebshopAiDefault\Support\WebshopPriceVisibility::allVisible())
                             <div class="font-weight-bold">{{ WsFormat::money($product->sellingPrice()) }}</div>
                         @endif
-                        @include('site.webshop.partials.unit-price', ['product' => $product])
+                        @if(\Weboldalnet\WebshopAiDefault\Support\WebshopPriceVisibility::visible($product))
+                            @include('site.webshop.partials.unit-price', ['product' => $product])
+                        @endif
                     </td>
                 @endif
                 <td class="text-right ws-nowrap">
+                    {{-- bemutató módban (HB 3) nincs kosár és összehasonlítás --}}
+                    @if(\Weboldalnet\WebshopAiDefault\Support\WebshopShopMode::selling())
                     <div class="d-flex flex-column align-items-end">
                         <button type="button" class="btn btn-sm btn-primary js-add-to-cart" data-id="{{ $product->id }}">
                             <i class="fa fa-shopping-cart"></i> {{ __('webshop::product.actions.add_to_cart') }}
@@ -95,6 +99,7 @@
                             </button>
                         @endif
                     </div>
+                    @endif
                 </td>
             </tr>
         @endforeach

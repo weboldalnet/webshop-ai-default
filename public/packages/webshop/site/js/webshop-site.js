@@ -1,7 +1,15 @@
-const WebshopSite = {
+/*
+    Többszöri betöltésre is biztonságos (2026-11-27): egy projekt layoutja maga is behúzhatja a fájlt, a webshop-oldal
+    pedig még egyszer — a `const` ilyenkor SyntaxError-t dobott, és az eseménykezelők duplán kötődtek volna. A második
+    betöltés az elsőként felépített objektumot tartja meg, az init() pedig egyszer fut.
+*/
+var WebshopSite = window.WebshopSite || {
     currentUrl: null,
 
     init: function() {
+        if (this.initialized) return;
+        this.initialized = true;
+
         $.ajaxSetup({
             headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') }
         });
@@ -24,14 +32,17 @@ const WebshopSite = {
             const qty = btn.data('with-qty') ? $('.js-quantity-select').val() : 1;
             // Ha a gomb a related modalban van, ne nyissunk újabb modalt
             const showRelatedModal = btn.closest('#relatedProductsModal').length === 0;
+            // A termékoldal soronkénti termékmezői (pl. felirat a tortára) — csak a termékoldal gombja küldi
+            const lineFields = btn.data('with-qty') ? self.collectLineFields() : {};
 
             btn.prop('disabled', true);
+            self.clearLineFieldErrors();
 
-            $.post(WebshopSite.url('/cart/add'), {
+            $.post(WebshopSite.url('/cart/add'), $.extend({
                 product_id: id,
                 quantity: qty,
                 show_related_modal: showRelatedModal ? 1 : 0
-            }, function(res) {
+            }, lineFields), function(res) {
                 btn.prop('disabled', false).find('.fa-spinner').remove();
 
                 /*
@@ -40,6 +51,16 @@ const WebshopSite = {
                     változott, itt kell helyre állnia.
                 */
                 $('.js-cart-count').text(res.count);
+
+                // Kötelező termékmezős termék a kártyáról: a termékoldalon tölthető ki
+                if (res.redirect_url) {
+                    window.location.href = res.redirect_url;
+                    return;
+                }
+
+                if (res.field_errors) {
+                    self.showLineFieldErrors(res.field_errors);
+                }
 
                 if (!res.success) {
                     // Elutasítás (elfogyott termék). Enélkül a gomb némán nem csinál
@@ -77,13 +98,14 @@ const WebshopSite = {
         // Törlés a kosárból
         $(document).on('click', '.js-remove-cart-item', function() {
             if (!confirm(self.t('confirm_remove_cart_item', 'Biztosan törli a terméket a kosárból?'))) return;
+            // a sor kulcsa (mezők nélküli sornál a termékazonosító); a régi szerver a product_id-t olvassa
             const id = $(this).data('id');
             const reload = $(this).data('reload');
 
             $.ajax({
                 url: WebshopSite.url('/cart/remove'),
                 type: 'DELETE',
-                data: { product_id: id },
+                data: { line_key: id, product_id: id },
                 success: function(res) {
                     if (res.success) {
                         $('.js-cart-count').text(res.count);
@@ -105,6 +127,45 @@ const WebshopSite = {
                 $('.js-cart-count').text(res.count);
             }
         });
+    },
+
+    /*
+        Soronkénti termékmezők (termékoldal, .js-line-fields): a kitöltött értékek line_options[mezőazonosító]
+        kulcsokkal. A jelölő csak bepipálva, a választó csak a kiválasztott opcióval megy el.
+    */
+    collectLineFields: function() {
+        const data = {};
+        $('.js-line-fields').find('input, select, textarea').each(function() {
+            const field = $(this);
+            if (!field.attr('name') || field.prop('disabled')) return;
+            if ((field.is(':checkbox') || field.is(':radio')) && !field.is(':checked')) return;
+            data[field.attr('name')] = field.val();
+        });
+        return data;
+    },
+
+    // Osztálycsere, nem `hidden`: a .invalid-feedback csak .d-block-kal látszik a jelölő- és rádiócsoportoknál is
+    clearLineFieldErrors: function() {
+        $('.js-line-field-error').removeClass('d-block').text('');
+        $('.js-line-fields .is-invalid').removeClass('is-invalid');
+    },
+
+    showLineFieldErrors: function(errors) {
+        let first = null;
+        $.each(errors, function(fieldId, message) {
+            const wrap = $('.js-line-field[data-field-id="' + fieldId + '"]');
+            wrap.find('.js-line-field-error').text(message).addClass('d-block');
+            wrap.find('input, select, textarea').addClass('is-invalid');
+            first = first || wrap.get(0);
+        });
+
+        // A mobil ragadós Kosárba-sávról indítva a mezők a képernyőn kívül lehetnek: az első hibáshoz görgetünk
+        if (first) {
+            const rect = first.getBoundingClientRect();
+            if (rect.top < 80 || rect.bottom > window.innerHeight - 80) {
+                first.scrollIntoView({behavior: 'smooth', block: 'center'});
+            }
+        }
     },
 
     initCompare: function() {
@@ -207,6 +268,10 @@ const WebshopSite = {
                         if (match) {
                             beautyParams.push('n' + match[1] + match[2] + '-' + item.value);
                         }
+                    } else if (/^[a-z][a-z0-9_]*$/i.test(item.name) && /^[^;\/?#]+$/.test(item.value)) {
+                        // saját szűrő egyszerű névvel (pl. price_min, Catalog\WebshopCatalog): ;price_min-1000 — a szerver
+                        // parseBeautyUrl-je visszafejti, így a szűrt lista linkje megosztható és visszatölthető
+                        beautyParams.push(item.name + '-' + encodeURIComponent(item.value));
                     }
                 }
             });
@@ -413,7 +478,11 @@ const WebshopSite = {
         return (typeof i18n.base_url === 'string' ? i18n.base_url : '/webshop') + path;
     },
 
-    initCheckout: function() {
+    /*
+        Kosársorok mennyiség-léptetője (+/−): a pénztár kosár-blokkja és a kosároldal (DJ 8) közös kezelője.
+        Egy lapon egyszer hívandó (a pénztáron az initCheckout hívja).
+    */
+    initCartQuantity: function() {
         const self = this;
         $(document).on('click', '.js-qty-plus, .js-qty-minus', function() {
             const id = $(this).data('id');
@@ -426,7 +495,7 @@ const WebshopSite = {
             if (val < 1) return;
 
             input.val(val);
-            $.post(WebshopSite.url('/cart/update'), { product_id: id, quantity: val }, function(res) {
+            $.post(WebshopSite.url('/cart/update'), { line_key: id, product_id: id, quantity: val }, function(res) {
                 if (!res.success) {
                     return;
                 }
@@ -468,6 +537,11 @@ const WebshopSite = {
                 $(document).trigger('ws:cart-updated', [res]);
             });
         });
+    },
+
+    initCheckout: function() {
+        const self = this;
+        this.initCartQuantity();
 
         // Billing collapse kezelés
         const toggleBillingRequired = (isChecked) => {

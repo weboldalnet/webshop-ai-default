@@ -9,6 +9,13 @@ return [
         'total' => 'Total:',
         'checkout' => 'Checkout',
         'quote' => 'Request a quote',
+        'view_cart' => 'View cart',
+    ],
+
+    'page' => [
+        'title' => 'Cart',
+        'empty' => 'Your cart is currently empty.',
+        'continue' => 'Continue shopping',
     ],
 
     'messages' => [
@@ -20,5 +27,13 @@ return [
 
     'reorder' => [
         'partial' => ':name (:added / :quantity pcs)',
+    ],
+
+    'line_fields' => [
+        'required' => 'Please fill in: :field.',
+        'required_checkbox' => 'Please tick: :field.',
+        'invalid_option' => 'Please choose one of the listed options: :field.',
+        'too_long' => ':field: at most :max characters.',
+        'choose_on_product_page' => 'Please set the details for this product on its product page.',
     ],
 ];

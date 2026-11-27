@@ -1,0 +1,25 @@
+<?php
+
+namespace App\Providers;
+
+use Illuminate\Support\ServiceProvider;
+use Weboldalnet\WebshopAiDefault\Extensions\WebshopRules;
+
+/**
+ * A PROJEKT WEBSHOP-BŐVÍTÉSEI — az ügyfélre szabott webshop-logika egy helyen, a csomag módosítása nélkül.
+ * (Létrehozta: php artisan webshop:install-extensions)
+ *
+ * - Szabályok: az `app/Webshop/Rules` alatt, a WebshopRule leszármazottaiként (kosárba tétel, összesítő módosító
+ *   sorai, szállítási módok szűrése, pénztár-ellenőrzés, rendelés-extrák, foglalás a rendelés tranzakciójában).
+ * - Saját szállítási mód: a commerce-core ShippingManager-be (pl. körzetes saját kiszállítás).
+ * - Események: Weboldalnet\WebshopAiDefault\Events\WebshopOrderCreated, WebshopOrderStatusChanged, WebshopCartUpdated.
+ *
+ * Termékmezők (felirat, „új / csere” választó felárral) az adminban: Webshop › Termékmezők.
+ */
+class WebshopServiceProvider extends ServiceProvider
+{
+    public function boot(): void
+    {
+        // WebshopRules::register(\App\Webshop\Rules\ExampleRule::class);
+    }
+}

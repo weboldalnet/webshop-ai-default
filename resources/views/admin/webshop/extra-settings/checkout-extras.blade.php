@@ -90,5 +90,6 @@
         </form>
     </div>
 
-    @include('admin.commons.tinymce', ['tinyHeight' => 220])
+    {{-- a core TinyMCE-betöltője (admin.commons.tinymce nincs a core-ban, a nézet 500-at adott) --}}
+    @include('admin.commons.tinymce-img-upload', ['tinyHeight' => 220])
 @endsection

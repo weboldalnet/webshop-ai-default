@@ -172,6 +172,32 @@
                                     <span class="ws-hint">Üresen hagyva nincs akció.</span>
                                 </div>
                             </div>
+                            {{-- Áfakulcs (2026-11-27): a számla terméksora és a statisztika nettó összegei ebből; üresen a bolt alapértéke --}}
+                            @php
+                                $wsVatKeys = \Weboldalnet\WebshopAiDefault\Services\Webshop\Commerce\WebshopInvoiceRequestFactory::VAT_KEYS;
+                                $wsDefaultVatKey = \Weboldalnet\WebshopAiDefault\Services\Webshop\Commerce\WebshopInvoiceRequestFactory::vatKey();
+                            @endphp
+                            <div class="form-row">
+                                <div class="form-group col-md-6">
+                                    <label for="vat_key">Áfakulcs</label>
+                                    <select class="form-control" id="vat_key" name="vat_key">
+                                        <option value="">Bolt alapértéke ({{ $wsVatKeys[$wsDefaultVatKey] ?? $wsDefaultVatKey }})</option>
+                                        @foreach($wsVatKeys as $wsVatKey => $wsVatLabel)
+                                            <option value="{{ $wsVatKey }}" @if((string) old('vat_key', $product->vat_key) === (string) $wsVatKey) selected @endif>{{ $wsVatLabel }}</option>
+                                        @endforeach
+                                    </select>
+                                    <span class="ws-hint">Csak akkor kell, ha eltér a bolt alapértékétől (Beállítások › Számlázás).</span>
+                                </div>
+                                {{-- Az akció utolsó napja (HB 1, Beállítások › Termékek › „Akció lejárata”) --}}
+                                @if(\Weboldalnet\WebshopAiDefault\Services\Webshop\WebshopSettingsService::getBool('product_sale_end_enabled'))
+                                    <div class="form-group col-md-6">
+                                        <label for="sale_ends_at">Akció utolsó napja</label>
+                                        <input type="date" class="form-control" id="sale_ends_at" name="sale_ends_at"
+                                               value="{{ old('sale_ends_at', optional($product->sale_ends_at)->format('Y-m-d')) }}">
+                                        <span class="ws-hint">Ezen a napon még él; másnap az akciós ár magától megszűnik. Üresen nincs lejárat.</span>
+                                    </div>
+                                @endif
+                            </div>
                             @if($product->hasActiveSale() && $product->sale_started_at)
                                 <div class="alert alert-info fs-14 py-2">
                                     Akció kezdete: {{ $product->sale_started_at->format('Y. m. d. H:i') }} ·

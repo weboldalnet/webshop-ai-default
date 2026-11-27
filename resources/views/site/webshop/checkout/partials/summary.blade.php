@@ -1,11 +1,11 @@
 {{--
     Pénztár / 6. blokk: tételes összesítő és a rendelés leadása.
 
-    Az összegek a szállítási és a fizetési mód választásakor élőben frissülnek;
-    a számolás a partials/scripts.blade.php wsUpdateSummary() függvényében van.
-    A szállítási díjakat a szerver számolta ki (WebshopCheckoutController), méghozzá
-    ugyanazzal a hívással, amivel a rendelés is készül – így a kiírt és a
-    ténylegesen felszámított összeg nem térhet el.
+    Az összegek a szállítási és a fizetési mód választásakor élőben frissülnek: a
+    partials/scripts.blade.php wsUpdateSummary() a szerver összesítőjét kéri
+    (WebshopCheckoutController::summary → WebshopTotalsService), ugyanazt a hívást,
+    amivel a rendelés is készül – így a kiírt és a ténylegesen felszámított összeg
+    nem térhet el.
 --}}
 <div class="card shadow-sm border-0">
     <div class="card-header bg-dark text-white font-weight-bold h5">{{ __('webshop::checkout.summary.title') }}</div>
@@ -47,6 +47,10 @@
                         <span>{{ __('webshop::checkout.summary.coupon_discount') }}<span class="text-muted small ml-1" id="ws-sum-coupon-code"></span></span>
                         <span class="font-weight-bold text-success" id="ws-sum-coupon">&mdash;</span>
                     </div>
+
+                    {{-- A többi módosító sor (fizetési mód kedvezménye / felára, modulok díjai): a szerver összesítőjéből,
+                         a scripts.blade.php wsRenderSummary() rajzolja ide --}}
+                    <div id="ws-sum-extra"></div>
 
                     <div class="d-flex flex-wrap justify-content-between py-3 border-top h4 mb-0">
                         <span class="font-weight-bold">{{ __('webshop::checkout.summary.total_due') }}</span>

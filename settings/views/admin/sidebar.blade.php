@@ -32,11 +32,13 @@
             @endif
 
             <a href="/webshop/withdrawals">Elállások</a>
+            <a href="/webshop/statistics">Statisztika</a>
 
             <hr class="d-block w-fill my-1 mx-2">
 
             <a href="/webshop/categories">Kategóriák</a>
             <a href="/webshop/property-categories">Tulajdonságok</a>
+            {{-- Termékmezők: nincs külön menüpontja, a Termékek listaoldaláról érhető el (user-kérés, 2026-11-27) --}}
             <a href="/webshop/products">Termékek</a>
             @if(\Weboldalnet\WebshopAiDefault\Services\Webshop\WebshopSettingsService::getBool('admin_product_labels_enabled'))
                 <a href="/webshop/labels">Címkék</a>
@@ -55,6 +57,11 @@
                 && \Illuminate\Support\Facades\Route::has('admin.webshop.users.index'))
                 <a href="{{ route('admin.webshop.users.index') }}">Vásárlók</a>
             @endif
+
+            {{-- Modulok és a projekt saját menüpontjai (Extensions\WebshopAdminMenu, pl. webshop-pickup) --}}
+            @foreach(\Weboldalnet\WebshopAiDefault\Extensions\WebshopAdminMenu::items() as $wsMenuItem)
+                <a href="{{ $wsMenuItem['url'] }}">{{ $wsMenuItem['label'] }}</a>
+            @endforeach
 
             {{-- Fordítások: csak többnyelvű projektben (a webshop szövegei a többi nyelven) --}}
             @if(\Weboldalnet\WebshopAiDefault\Services\Webshop\WebshopTranslationService::isMultiLanguage()

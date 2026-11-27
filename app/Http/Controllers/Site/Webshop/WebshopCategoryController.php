@@ -4,6 +4,8 @@ namespace Weboldalnet\WebshopAiDefault\Http\Controllers\Site\Webshop;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use Weboldalnet\WebshopAiDefault\Catalog\WebshopCatalog;
+use Weboldalnet\WebshopAiDefault\Catalog\WebshopCategoryListing;
 use Weboldalnet\WebshopAiDefault\Models\WebshopCategory;
 use Weboldalnet\WebshopAiDefault\Models\WebshopProduct;
 use Weboldalnet\WebshopAiDefault\Services\Webshop\WebshopHomeBlockService;
@@ -12,6 +14,8 @@ use Weboldalnet\WebshopAiDefault\Services\Webshop\WebshopSettingsService;
 
 class WebshopCategoryController extends Controller
 {
+    use Concerns\ParsesBeautyUrl;
+
     public function index()
     {
         /*
@@ -45,7 +49,8 @@ class WebshopCategoryController extends Controller
 
         $children = $category->children()->active()->ordered()->get();
 
-        if ($children->isNotEmpty()) {
+        // HB 5: bekapcsolt kapcsolóval a szülő kategória is terméklista (a leszármazottak termékeivel), fölötte az alkategóriák
+        if ($children->isNotEmpty() && !WebshopCategoryListing::enabled()) {
             return view('site.webshop.categories.index', [
                 'categories' => $children,
                 'parentCategory' => $category
@@ -56,13 +61,14 @@ class WebshopCategoryController extends Controller
         // üres dobozként éktelenkedne – ilyenkor elhagyjuk, és a terméklista kapja
         // meg a teljes sorszélességet (lásd show.blade.php és product-list.blade.php).
         $filterGroups = WebshopProductFilterService::getVisibleFilterGroups($category);
-        $hasFilters = count($filterGroups) > 0;
+        $hasFilters = count($filterGroups) > 0 || count(WebshopCatalog::filters($category)) > 0;
 
         return view('site.webshop.categories.show', [
             'category' => $category,
             'visibleFilterBtn' => $hasFilters,
             'wsFilterGroups' => $filterGroups,
             'wsHasFilters' => $hasFilters,
+            'wsSubcategories' => $children,
         ]);
     }
 
@@ -72,7 +78,7 @@ class WebshopCategoryController extends Controller
         $category = $this->resolveCategory($slug);
         $request->merge($filters);
 
-        $query = $category->products()->active();
+        $query = WebshopCategoryListing::productQuery($category)->active();
 
         /*
            Variációk összevonása: egy variációcsoportból csak a képviselő kerül a
@@ -90,7 +96,7 @@ class WebshopCategoryController extends Controller
         }
 
         $filterService = new WebshopProductFilterService();
-        $query = $filterService->filter($query, $request->all());
+        $query = $filterService->filter($query, $request->all(), $category);
 
         $perPage = $request->input('per_page', 30);
         $products = $query->paginate($perPage);
@@ -115,46 +121,5 @@ class WebshopCategoryController extends Controller
     private function resolveCategory($slug)
     {
         return (new WebshopCategory())->resolveRouteBinding($slug);
-    }
-
-    private function parseBeautyUrl($categorySlug, Request $request)
-    {
-        if (strpos($categorySlug, ';') === false) {
-            return [$categorySlug, $request->all()];
-        }
-
-        $parts = explode(';', $categorySlug);
-        $realSlug = array_shift($parts);
-        $filters = [];
-
-        foreach ($parts as $part) {
-            if (empty($part)) continue;
-
-            // Szűrő tulajdonság (pl: ferfiaknak-f15 vagy csak f15)
-            if (preg_match('/(?:.*-)?f(\d+)$/', $part, $matches)) {
-                $filters['f_direct'][] = $matches[1];
-            } elseif (preg_match('/^n(\d+)(min|max)-(.*)$/', $part, $matches)) {
-                $filters['n'][$matches[1]][$matches[2]] = $matches[3];
-            } elseif (strpos($part, '-') !== false) {
-                $parts2 = explode('-', $part, 2);
-                $key = $parts2[0];
-                $value = $parts2[1] ?? '';
-                $filters[$key] = $value;
-                if ($key === 'page') {
-                    $request->merge(['page' => $value]);
-                }
-            }
-        }
-
-        // Visszaalakítás standard formátumra a kompatibilitás miatt
-        if (isset($filters['f_direct'])) {
-            $dbProperties = \Weboldalnet\WebshopAiDefault\Models\WebshopProperty::whereIn('id', $filters['f_direct'])->get();
-            foreach ($dbProperties as $dbProp) {
-                $filters['f'][$dbProp->property_category_id][] = (string)$dbProp->id;
-            }
-            unset($filters['f_direct']);
-        }
-
-        return [$realSlug, $filters];
     }
 }

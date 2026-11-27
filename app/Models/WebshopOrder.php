@@ -5,6 +5,7 @@ namespace Weboldalnet\WebshopAiDefault\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Weboldalnet\WebshopAiDefault\Models\Concerns\UsesWebshopConnection;
+use Weboldalnet\WebshopAiDefault\Support\WebshopConnection;
 
 /**
  * @property int $id
@@ -137,6 +138,12 @@ class WebshopOrder extends Model
         'commerce_user_id',
         // a pénztár nyelve a leadáskor (levél, számla, fizetési oldal nyelve); üres = alapnyelv
         'locale',
+        // honnan érkezett a vásárló (a munkamenet első érkezése, Support\WebshopVisitSource); régi rendelésnél üres
+        'source', 'medium', 'campaign', 'referrer_host', 'landing_page',
+        // módosító sorok a leadáskor, pl. kártyás −5% (WebshopTotalsService)
+        'adjustments',
+        // a szabályok és modulok adata, pl. az átvétel helye és ideje (WebshopRule::orderExtraData)
+        'extra_data',
     ];
 
     protected $casts = [
@@ -160,7 +167,53 @@ class WebshopOrder extends Model
         'shipped_at' => 'datetime',
         'billing_data' => 'array',
         'shipping_data' => 'array',
+        // a szállításon, utánvéten és kuponon túli módosító sorok (WebshopTotalsService::extraLines)
+        'adjustments' => 'array',
+        // a szabályok és modulok adata (WebshopRule::orderExtraData), pl. az átvétel helye és ideje
+        'extra_data' => 'array',
     ];
+
+    private static ?bool $supportsAdjustments = null;
+
+    private static ?bool $supportsExtraData = null;
+
+    protected static function booted(): void
+    {
+        // A státuszváltás eseménye (2026-11-27): bárhonnan jön (admin, fizetés, ütemezett lemondás), a projekt és a
+        // modulok egy helyen figyelhetik — pl. az átvételi foglalás felszabadítása lemondáskor.
+        static::updated(function (WebshopOrder $order) {
+            if ($order->wasChanged('status')) {
+                event(new \Weboldalnet\WebshopAiDefault\Events\WebshopOrderStatusChanged($order, $order->getOriginal('status'), (string) $order->status));
+            }
+        });
+    }
+
+    /**
+     * A megjelenítendő rendelés-extrák (WebshopRule::orderExtraData): a `{label, value}` alakú elemek, sorrendben.
+     * Az `admin_only` jelölésű elem (pl. a nap kapacitás-figyelmeztetése) csak az adminnak látszik ($forAdmin).
+     *
+     * @return array<string, array{label: string, value: string}>
+     */
+    public function displayExtras(bool $forAdmin = false): array
+    {
+        $extras = [];
+        foreach ((array) ($this->extra_data ?? []) as $key => $item) {
+            if (!$forAdmin && is_array($item) && !empty($item['admin_only'])) {
+                continue;
+            }
+            if (is_array($item) && isset($item['label'], $item['value']) && trim((string) $item['value']) !== '') {
+                $extras[$key] = ['label' => (string) $item['label'], 'value' => (string) $item['value']];
+            }
+        }
+
+        return $extras;
+    }
+
+    /** Van-e már `extra_data` oszlop (2026_11_27_WEBSHOP_add_extra_data_to_orders). */
+    public static function supportsExtraData(): bool
+    {
+        return self::$supportsExtraData ??= WebshopConnection::schema()->hasColumn('public.webshop_orders', 'extra_data');
+    }
 
     /**
      * A fizetendő tételes bontása.
@@ -170,23 +223,26 @@ class WebshopOrder extends Model
      * Korábban ugyanez a képlet három blade-ben volt lemásolva, és az egyikben
      * a kuponkedvezmény némán eltűnt.
      *
-     * A pénztár képlete:
-     *   total_price = tételek + szállítás + utánvét − kuponkedvezmény
+     * A pénztár képlete (WebshopTotalsService):
+     *   total_price = tételek + szállítás + utánvét − kuponkedvezmény + módosító sorok
      *
-     * Az utánvét-felárat régebbi rendeléseknél nem tároltuk (cod_fee = null),
-     * ott a végösszegből maradékként vezetjük le. Ami az ismert tételek után
-     * MÉG marad, az az 'other' – ennek új rendelésnél mindig 0-nak kell lennie.
+     * A módosító sorok (2026-11-27: pl. kártyás −5%, betétdíj) az `adjustments` oszlopban vannak, díjnál pozitív,
+     * kedvezménynél negatív összeggel. Az utánvét-felárat régebbi rendeléseknél nem tároltuk (cod_fee = null),
+     * ott a végösszegből maradékként vezetjük le. Ami az ismert tételek után MÉG marad, az az 'other' – ennek új
+     * rendelésnél mindig 0-nak kell lennie.
      *
-     * @return array{tetelek:float, szallitas:float, utanvet:float, kedvezmeny:float, egyeb:float}
+     * @return array{items: float, shipping: float, cod: float, discount: float, adjustments: array<int, array{code: string, label: string, amount: float}>, other: float}
      */
     public function priceBreakdown(): array
     {
         $itemsTotal = (float) $this->items->sum('total_price');
         $shippingFee = (float) ($this->shipping_cost ?? 0);
         $discount = (float) ($this->discount_amount ?? 0);
+        $adjustments = array_values(array_filter((array) ($this->adjustments ?? []), fn ($line) => is_array($line) && isset($line['amount'])));
+        $adjustmentsTotal = array_sum(array_map(fn ($line) => (float) $line['amount'], $adjustments));
 
-        // Amit a tételek és a szállítás nem magyaráz meg
-        $remainder = round((float) $this->total_price - $itemsTotal - $shippingFee + $discount, 2);
+        // Amit a tételek, a szállítás és a módosító sorok nem magyaráznak meg
+        $remainder = round((float) $this->total_price - $itemsTotal - $shippingFee + $discount - $adjustmentsTotal, 2);
 
         $codFee = $this->cod_fee !== null
             ? (float) $this->cod_fee
@@ -197,8 +253,19 @@ class WebshopOrder extends Model
             'shipping' => round($shippingFee, 2),
             'cod' => round($codFee, 2),
             'discount' => round($discount, 2),
+            'adjustments' => array_map(fn ($line) => [
+                'code' => (string) ($line['code'] ?? ''),
+                'label' => (string) ($line['label'] ?? ''),
+                'amount' => round((float) $line['amount'], 2),
+            ], $adjustments),
             'other' => round($remainder - $codFee, 2),
         ];
+    }
+
+    /** Van-e már `adjustments` oszlop (2026_11_27_WEBSHOP_add_adjustments_and_vat_columns). */
+    public static function supportsAdjustments(): bool
+    {
+        return self::$supportsAdjustments ??= WebshopConnection::schema()->hasColumn('public.webshop_orders', 'adjustments');
     }
 
     // --- Relációk ---

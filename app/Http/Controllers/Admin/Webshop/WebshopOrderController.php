@@ -57,6 +57,8 @@ class WebshopOrderController extends AdminExtendedController
                     'quantity' => $quantity,
                     'unit_price' => $price,
                     'total_price' => $lineTotal,
+                    // a tétel áfakulcsa, mint a pénztári rendelésnél (régi sémánál kimarad)
+                    ...(WebshopOrderItem::supportsVatKey() ? ['vat_key' => WebshopOrderItem::vatKeyFor($product->id)] : []),
                 ];
             }
 

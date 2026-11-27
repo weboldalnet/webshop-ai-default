@@ -22,6 +22,7 @@ return [
         'per_page' => ':count/oldal',
         'empty' => 'Nincs a megadott feltételeknek megfelelő termék a kategóriában.',
         'related_categories' => 'Kapcsolódó kategóriák',
+        'subcategories' => 'Alkategóriák',
         'variations' => ':count változat',
         'image' => 'Kép',
         'name' => 'Terméknév',
@@ -30,7 +31,9 @@ return [
 
     // Rendezés (categories/show)
     'sort' => [
+        'label' => 'Rendezés',
         'newest' => 'Legújabbak elöl',
+        'popular' => 'Népszerűség szerint',
         'price_asc' => 'Ár szerint növekvő',
         'price_desc' => 'Ár szerint csökkenő',
         'name_asc' => 'Név szerint (A-Z)',
@@ -41,6 +44,8 @@ return [
     'filter' => [
         'title' => 'Szűrők',
         'min' => 'Min',
+        'price' => 'Ár',
+        'price_unit' => 'Ft',
         'max' => 'Max',
         'clear' => 'Szűrők törlése',
         'mobile_button' => 'Szűrés',
@@ -63,6 +68,20 @@ return [
         'label' => 'Termékkeresés',
         'more' => 'További :count találat — pontosítsd a keresést.',
         'empty' => 'Nincs találat a keresésre.',
+        // teljes találati oldal (DJ 7, site_search_page_enabled)
+        'page_title' => 'Keresés: „:query”',
+        'page_heading' => 'Találatok erre: „:query”',
+        'page_count' => '{0} Nincs találat|{1} 1 találat|[2,*] :count találat',
+        'page_short' => 'Legalább :count karaktert adj meg a kereséshez.',
+        'page_all' => 'Összes találat',
+    ],
+
+    // Akciós termékek oldala (HB 7, site_sales_page_enabled)
+    'sales' => [
+        'title' => 'Akciós termékek',
+        'meta_description' => 'Minden akciós termékünk egy helyen.',
+        'count' => '{0} Jelenleg nincs akciós termék|{1} 1 akciós termék|[2,*] :count akciós termék',
+        'empty' => 'Jelenleg nincs a feltételeknek megfelelő akciós termék.',
     ],
 
     // Összehasonlítás (compare/index, compare/dropdown, WebshopCompareController, WebshopCompareService)

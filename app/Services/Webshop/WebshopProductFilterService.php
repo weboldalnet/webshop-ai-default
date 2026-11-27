@@ -11,7 +11,7 @@ use Weboldalnet\WebshopAiDefault\Models\WebshopPropertyCategory;
 
 class WebshopProductFilterService
 {
-    public function filter(Builder|Relation $query, array $filters): Builder|Relation
+    public function filter(Builder|Relation $query, array $filters, ?\Weboldalnet\WebshopAiDefault\Models\WebshopCategory $category = null): Builder|Relation
     {
         // 1. Checkbox/Radio szűrők (tulajdonságok)
         if (isset($filters['f']) && is_array($filters['f'])) {
@@ -46,29 +46,11 @@ class WebshopProductFilterService
             }
         }
 
-        // 3. Rendezés
-        $sort = $filters['sort'] ?? 'newest';
-        switch ($sort) {
-            case 'name_asc':
-                $query->orderBy('name', 'asc');
-                break;
-            case 'name_desc':
-                $query->orderBy('name', 'desc');
-                break;
-            case 'price_asc':
-                $query->orderByRaw('COALESCE(sale_price, price) ASC');
-                break;
-            case 'price_desc':
-                $query->orderByRaw('COALESCE(sale_price, price) DESC');
-                break;
-            case 'oldest':
-                $query->orderBy('created_at', 'asc');
-                break;
-            case 'newest':
-            default:
-                $query->orderBy('created_at', 'desc');
-                break;
-        }
+        // 3. Saját szűrők (Catalog\WebshopCatalog, 2026-11-27: pl. ár, előrendelési idő)
+        \Weboldalnet\WebshopAiDefault\Catalog\WebshopCatalog::applyFilters($query, $filters, $category);
+
+        // 4. Rendezés a regiszterből (beépített: legújabb, ár, név, népszerűség; a projekt bővítheti)
+        \Weboldalnet\WebshopAiDefault\Catalog\WebshopCatalog::applySort($query, isset($filters['sort']) ? (string) $filters['sort'] : null);
 
         return $query;
     }
@@ -88,7 +70,22 @@ class WebshopProductFilterService
      */
     public static function getVisibleFilterGroups($category): array
     {
-        $productIds = $category->products()->active()->select('id');
+        // HB 5: bekapcsolt „Szülő kategória terméklistája” mellett a leszármazottak termékei és szűrői is
+        return self::visibleFilterGroupsFor(
+            \Weboldalnet\WebshopAiDefault\Catalog\WebshopCategoryListing::productQuery($category)->active()->select('id'),
+            \Weboldalnet\WebshopAiDefault\Catalog\WebshopCategoryListing::filterPropertyCategories($category)
+        );
+    }
+
+    /**
+     * A látható szűrőcsoportok egy tetszőleges termékkörre (kategória, akciós termékek — HB 7): a megadott
+     * tulajdonságcsoportokból azok, amelyeknek van értéke a termékkör legalább egy termékén.
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder|\Illuminate\Database\Eloquent\Relations\Relation  $productIds  csak az id-t választó lekérdezés
+     * @param  iterable<WebshopPropertyCategory>  $propertyCategories  a szűrhető csoportok sorrendben
+     */
+    public static function visibleFilterGroupsFor($productIds, iterable $propertyCategories): array
+    {
 
         $usedPropertyIds = WebshopProductProperty::query()
             ->whereIn('product_id', $productIds)
@@ -106,7 +103,7 @@ class WebshopProductFilterService
 
         $visible = [];
 
-        foreach ($category->propertyCategories()->where('filter_enabled', true)->orderBy('sort_order')->get() as $propertyCategory) {
+        foreach ($propertyCategories as $propertyCategory) {
             if ($propertyCategory->filter_type === 'number') {
                 $hasData = in_array($propertyCategory->id, $usedNumberGroupIds)
                     || request("n.{$propertyCategory->id}") !== null;
@@ -138,6 +135,8 @@ class WebshopProductFilterService
      */
     public static function hasVisibleFilters($category): bool
     {
-        return count(self::getVisibleFilterGroups($category)) > 0;
+        // a tulajdonság-szűrők mellett a saját szűrők (ár, előrendelési idő …) is szűrő-oszlopot kérnek
+        return count(self::getVisibleFilterGroups($category)) > 0
+            || count(\Weboldalnet\WebshopAiDefault\Catalog\WebshopCatalog::filters($category)) > 0;
     }
 }

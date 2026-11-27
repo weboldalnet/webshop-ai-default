@@ -65,6 +65,9 @@
                                 <a href="{{ route('admin.webshop.users.show', $order->commerce_user_id) }}" class="fw-600">a vásárló adatlapja</a>
                             </div>
                         @endif
+                        @include('admin.webshop.orders.partials.visit-source', ['wsSourceOrder' => $order])
+                        {{-- a szabályok és modulok adata, pl. az átvétel helye és ideje --}}
+                        @include('site.webshop.partials.order-extras', ['wsExtrasOrder' => $order, 'wsExtrasAdmin' => true])
                         <div class="row">
                             <div class="col-md-12 form-group">
                                 <label>Vevő neve <span class="text-danger">*</span></label>
@@ -314,7 +317,10 @@
                         <tbody>
                             @foreach($order->items as $item)
                                 <tr>
-                                    <td>{{ $item->product_name }}</td>
+                                    <td>
+                                        {{ $item->product_name }}
+                                        @include('site.webshop.partials.line-options', ['wsLineOptions' => $item->options ?? []])
+                                    </td>
                                     <td>{{ $item->quantity }}</td>
                                     @if($pricesVisible)
                                         <td>{{ hufFormat($item->unit_price) }}</td>
@@ -359,6 +365,14 @@
                                         <th>{{ hufFormat($wsBreakdown['cod']) }}</th>
                                     </tr>
                                 @endif
+
+                                {{-- módosító sorok (pl. kártyás −5%, betétdíj), a rendeléskori felirattal --}}
+                                @foreach($wsBreakdown['adjustments'] as $wsAdjustment)
+                                    <tr>
+                                        <th colspan="3" class="text-right font-weight-normal">{{ $wsAdjustment['label'] }}:</th>
+                                        <th @if($wsAdjustment['amount'] < 0) class="text-success" @endif>{{ $wsAdjustment['amount'] < 0 ? '-' : '' }}{{ hufFormat(abs($wsAdjustment['amount'])) }}</th>
+                                    </tr>
+                                @endforeach
 
                                 @if($wsBreakdown['other'] > 0)
                                     <tr>
