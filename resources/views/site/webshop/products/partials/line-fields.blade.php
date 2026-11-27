@@ -1,7 +1,8 @@
 {{--
     Soronkénti termékmezők a termékoldal vásárlási részén (2026-11-27): a vásárló a kosárba tételkor tölti ki őket
     (pl. „Felirat a tortára”). A Kosárba gomb a `.js-line-fields` mezőit is elküldi (webshop-site.js); hiba esetén
-    a mező alatti `.js-line-field-error` mutatja az üzenetet.
+    a mező alatti `.js-line-field-error` mutatja az üzenetet. A `.js-line-fields` egyben a termékoldal jelölője
+    (`line_fields_page=1`): enélkül a szerver kártyás kérésnek venné, és a termékoldalra irányítana.
 --}}
 @php($wsLineFieldService = \Weboldalnet\WebshopAiDefault\Services\Webshop\WebshopLineFieldService::class)
 @php($wsLineFields = $wsLineFieldService::fieldsFor($product))

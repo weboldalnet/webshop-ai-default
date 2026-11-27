@@ -1,3 +1,19 @@
+## [1.2.1] - 2026-11-27
+Egy javítás és egy új bővítési pont; visszafelé kompatibilis, migrációt nem igényel. Frissítés után
+`php artisan vendor:publish --tag=webshop-assets --force` (változott a `webshop-site.js`).
+
+- Kötelező termékmező a termékoldalon választás nélkül (pl. „Ballon” rádió üresen): a Kosárba eddig ugyanarra a lapra
+  irányított, a lap csendben újratöltődött, a hiba nem látszott. A `webshop-site.js` most `line_fields_page=1`-et küld,
+  ha a lapon ott a `.js-line-fields`, a szerver ilyenkor nem ad `redirect_url`-t, és a mező alatt megjelenik a hiba (a
+  termékkártya továbbra is a termékoldalra visz); a JS a nyitott lapra sosem navigál. A publikált site JS-t frissíteni
+  kell (`vendor:publish --tag=webshop-assets --force`).
+- **Termékoldal-fülek bővítési pontja** (`Catalog\WebshopProductPage`, 2026-11-27): a fülsor regiszterből épül —
+  `tab(kulcs, felirat, nézet, sorrend, láthatóság, jelvény)`, `replaceTab()`, `removeTab()`, `tabs($product)`. A négy
+  beépített fül (`desc` 10, `legal-info` 20, `reviews` 30, `docs` 40) is ezen át jön, a tartalmuk külön nézetben
+  (`products/tabs/*`); a fülsor HTML-je változatlan (23 demo-terméken mérve). A projekt árnyékolt termékoldala is a
+  `tabs($product)` listából rajzolhat, így a modulok és a projekt saját fülei ott is megjelennek. Migrációt nem igényel.
+  Teszt: `CatalogTest::test_product_tabs_can_be_added_replaced_and_removed_without_copying_the_tab_row`.
+
 ## [1.2.0] - 2026-11-27
 Bővítési pontok és kapcsolható bolt-funkciók (bővítési terv 0–7. lépés). Visszafelé kompatibilis: a projektek `^1.1`
 megkötése behúzza; frissítés után `php artisan migrate` (öt új, létezés-ellenőrzéses migráció) és

@@ -27,14 +27,19 @@ class WebshopCartController extends Controller
         $fields = WebshopLineFieldService::normalize($fieldProduct, $fieldInput);
         $fieldErrors = $fields['errors'];
         if ($fieldErrors) {
+            // Termékoldali kérés: a webshop-site.js `line_fields_page=1`-et küld, ha a lapon ott vannak a termékmezők.
+            // A kitöltött mezők önmagukban nem jelzik ezt: választás nélkül (csak rádió/jelölő) a line_options üres, és
+            // eddig a szerver kártyás kérésnek vette — ugyanarra a termékoldalra irányított, a hiba nem látszott.
+            $fromProductPage = $fieldInput || $request->boolean('line_fields_page');
+
             return response()->json([
                 'success' => false,
                 'level' => 'error',
-                'message' => $fieldInput ? reset($fieldErrors) : __('webshop::cart.line_fields.choose_on_product_page'),
+                'message' => $fromProductPage ? reset($fieldErrors) : __('webshop::cart.line_fields.choose_on_product_page'),
                 'field_errors' => $fieldErrors,
                 // termékkártyáról (mezők nélkül) a termékoldalra visz, ahol a mezők kitölthetők — a projektek saját
                 // kártyáin is, mert a gombjuk ugyanezt a végpontot hívja
-                'redirect_url' => $fieldInput ? null : WebshopUrl::product($fieldProduct),
+                'redirect_url' => $fromProductPage ? null : WebshopUrl::product($fieldProduct),
                 'count' => WebshopCartService::getCount(),
                 'total' => WebshopCartService::getTotal(),
             ]);

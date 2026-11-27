@@ -3,6 +3,8 @@
 namespace Weboldalnet\WebshopAiDefault\Catalog;
 
 use Weboldalnet\WebshopAiDefault\Models\WebshopProduct;
+use Weboldalnet\WebshopAiDefault\Services\Webshop\WebshopProductLegalInfoService;
+use Weboldalnet\WebshopAiDefault\Services\Webshop\WebshopSettingsService;
 
 /**
  * A TERMÉKOLDAL SZAKASZAI ÉS BESZÚRÁSI PONTJAI (2026-11-27, bővítési terv 6. lépés).
@@ -18,6 +20,17 @@ use Weboldalnet\WebshopAiDefault\Models\WebshopProduct;
  *
  * Beszúrási pontok: heading.after, buy.after_price, buy.before_actions, buy.after_actions. A szakaszok és a
  * beszúrt nézetek a termékoldal összes változóját látják ($product, $ws, …).
+ *
+ * FÜLEK (2026-11-27): a fülsor (`tabs` szakasz) is regiszterből épül — a beépített négy fül (desc, legal-info, reviews,
+ * docs) mellé saját fül tehető, egy fül cserélhető vagy kivehető, a fülsor lemásolása nélkül:
+ *
+ *     WebshopProductPage::tab('faq', 'Gyakori kérdések', 'webshop.product.faq-tab', 25,
+ *         fn ($product) => $product->category_id === 5);                               // új fül a Termékinformációk után
+ *     WebshopProductPage::replaceTab('legal-info', 'webshop.product.legal-info');      // saját tartalom egy fülre
+ *     WebshopProductPage::removeTab('docs');
+ *
+ * A fül nézete a termékoldal összes változóját látja. A projekt saját termékoldala (árnyék) is a `tabs($product)`
+ * listából rajzolhat, így a modulok fülei ott is megjelennek.
  */
 class WebshopProductPage
 {
@@ -45,6 +58,12 @@ class WebshopProductPage
     /** @var array<string, array<int, array{view: string, sort: int, visible: ?\Closure}>> */
     private static array $slots = [];
 
+    /** @var array<string, array{label: string|\Closure, view: string, sort: int, visible: ?\Closure, badge: ?\Closure}> */
+    private static array $customTabs = [];
+
+    /** @var array<string, true> */
+    private static array $removedTabs = [];
+
     /** Új vagy cserélt szakasz (azonos kulcs lecseréli a beépítettet). */
     public static function section(string $key, string $view, string $region = 'bottom', int $sort = 500, string $width = '', ?\Closure $visible = null): void
     {
@@ -70,12 +89,89 @@ class WebshopProductPage
         self::$slots[$slot][] = ['view' => $view, 'sort' => $sort, 'visible' => $visible];
     }
 
+    /**
+     * Új vagy cserélt fül (azonos kulcs lecseréli a beépítettet). A kulcs a fül HTML-azonosítója is (#kulcs).
+     *
+     * @param string|\Closure $label  felirat vagy fordítási kulcs; Closure: fn (WebshopProduct $product): string
+     * @param \Closure|null   $visible fn (WebshopProduct $product): bool — üresen mindig látszik
+     * @param \Closure|null   $badge   fn (WebshopProduct $product): int|string|null — a felirat melletti szám (pl. vélemények)
+     */
+    public static function tab(string $key, string|\Closure $label, string $view, int $sort = 500, ?\Closure $visible = null, ?\Closure $badge = null): void
+    {
+        self::$customTabs[$key] = ['label' => $label, 'view' => $view, 'sort' => $sort, 'visible' => $visible, 'badge' => $badge];
+        unset(self::$removedTabs[$key]);
+    }
+
+    /** Egy fül tartalmának cseréje (a felirata, a helye és a láthatósága marad). */
+    public static function replaceTab(string $key, string $view): void
+    {
+        $current = self::allTabs()[$key] ?? null;
+        self::tab($key, $current['label'] ?? $key, $view, $current['sort'] ?? 500, $current['visible'] ?? null, $current['badge'] ?? null);
+    }
+
+    public static function removeTab(string $key): void
+    {
+        self::$removedTabs[$key] = true;
+    }
+
+    /** @return array<string, array{label: string|\Closure, view: string, sort: int, visible: ?\Closure, badge: ?\Closure}> */
+    public static function allTabs(): array
+    {
+        $tabs = array_merge(self::builtInTabs(), self::$customTabs);
+
+        return array_diff_key($tabs, self::$removedTabs);
+    }
+
+    /**
+     * A termék látható fülei sorrendben, feloldott felirattal.
+     *
+     * @return array<int, array{key: string, label: string, view: string, badge: int|string|null}>
+     */
+    public static function tabs(WebshopProduct $product): array
+    {
+        $tabs = self::allTabs();
+        uasort($tabs, fn ($a, $b) => $a['sort'] <=> $b['sort']);
+        $list = [];
+        foreach ($tabs as $key => $tab) {
+            if ($tab['visible'] && !($tab['visible'])($product)) {
+                continue;
+            }
+            $label = $tab['label'] instanceof \Closure ? (string) ($tab['label'])($product) : (string) __($tab['label']);
+            $badge = $tab['badge'] ? ($tab['badge'])($product) : null;
+            $list[] = ['key' => $key, 'label' => $label, 'view' => $tab['view'], 'badge' => $badge === 0 || $badge === '' ? null : $badge];
+        }
+
+        return $list;
+    }
+
+    /** A beépített fülek (a régi fülsor sorrendjében és feltételeivel). */
+    private static function builtInTabs(): array
+    {
+        $setting = fn (string $key) => WebshopSettingsService::get($key) === 'true';
+
+        return [
+            'desc' => ['label' => 'webshop::product.tabs.description', 'view' => 'site.webshop.products.tabs.description', 'sort' => 10,
+                'visible' => null, 'badge' => null],
+            // kötelező termékinformációk (GPSR, élelmiszer, CLP …): a vásárlás előtt elérhetőnek kell lenniük
+            'legal-info' => ['label' => 'webshop::product.tabs.legal_info', 'view' => 'site.webshop.products.tabs.legal-info', 'sort' => 20,
+                'visible' => fn (WebshopProduct $product) => WebshopProductLegalInfoService::hasInfo($product), 'badge' => null],
+            'reviews' => ['label' => 'webshop::product.tabs.reviews', 'view' => 'site.webshop.products.tabs.reviews', 'sort' => 30,
+                'visible' => fn () => $setting('site_product_reviews_enabled'),
+                'badge' => fn (WebshopProduct $product) => $product->reviews()->active()->count() ?: null],
+            'docs' => ['label' => 'webshop::product.tabs.documents', 'view' => 'site.webshop.products.tabs.documents', 'sort' => 40,
+                'visible' => fn (WebshopProduct $product) => $setting('product_document_upload_enabled') && $product->productDocuments->isNotEmpty(),
+                'badge' => null],
+        ];
+    }
+
     /** Teszteknek. */
     public static function flush(): void
     {
         self::$custom = [];
         self::$removed = [];
         self::$slots = [];
+        self::$customTabs = [];
+        self::$removedTabs = [];
     }
 
     /** @return array<string, array{view: string, region: string, sort: int, width: string, visible: ?\Closure}> */

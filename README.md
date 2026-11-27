@@ -588,6 +588,21 @@ WebshopProductPage::remove('similar');
 WebshopProductPage::slot('buy.after_price', 'webshop.product.delivery-info');        // beszúrás a vásárlás dobozba
 ```
 
+**Fülek** (a `tabs` szakasz): beépített `desc` (10), `legal-info` (20), `reviews` (30), `docs` (40); a kulcs a fül
+HTML-azonosítója is (`#kulcs`). A fül nézete a termékoldal összes változóját látja.
+
+```php
+WebshopProductPage::tab('faq', 'Gyakori kérdések', 'webshop.product.faq-tab', 25,  // új fül a Termékinformációk után
+    fn ($product) => $product->category_id === 5,                                   // láthatóság (elhagyható)
+    fn ($product) => $product->faqs()->count());                                    // szám a felirat mellett (elhagyható)
+WebshopProductPage::replaceTab('legal-info', 'webshop.product.legal-info');        // saját tartalom, a felirat marad
+WebshopProductPage::removeTab('docs');
+```
+
+Árnyékolt termékoldalon a fülsor ugyanebből a listából rajzolható, így a modulok fülei ott is megjelennek:
+`@foreach(WebshopProductPage::tabs($product) as $tab)` → `$tab['key']`, `$tab['label']`, `$tab['badge']`,
+`@include($tab['view'])`.
+
 ### Jelvények (`Catalog\WebshopBadges`)
 `WebshopBadges::register(fn ($product, $context) => [['label' => '…', 'short' => '…', 'icon' => 'fa-…', 'tone' => 'light']])`
 — a termékkártyán (`card`, rövid felirat) és a termékoldalon (`page`). Beépített, kapcsolható: „Népszerű”.

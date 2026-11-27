@@ -32,8 +32,13 @@ var WebshopSite = window.WebshopSite || {
             const qty = btn.data('with-qty') ? $('.js-quantity-select').val() : 1;
             // Ha a gomb a related modalban van, ne nyissunk újabb modalt
             const showRelatedModal = btn.closest('#relatedProductsModal').length === 0;
-            // A termékoldal soronkénti termékmezői (pl. felirat a tortára) — csak a termékoldal gombja küldi
-            const lineFields = btn.data('with-qty') ? self.collectLineFields() : {};
+            /*
+                A termékoldal soronkénti termékmezői (pl. felirat a tortára) — csak a termékoldal gombja küldi, és a
+                line_fields_page jelzi a szervernek, hogy a mezők itt vannak: választás nélkül is a mező alatti hibát
+                adja, nem irányít át (üres line_options-szel eddig ugyanerre a lapra töltött újra).
+            */
+            const withLineFields = btn.data('with-qty') && $('.js-line-fields').length > 0;
+            const lineFields = withLineFields ? $.extend({ line_fields_page: 1 }, self.collectLineFields()) : {};
 
             btn.prop('disabled', true);
             self.clearLineFieldErrors();
@@ -52,8 +57,9 @@ var WebshopSite = window.WebshopSite || {
                 */
                 $('.js-cart-count').text(res.count);
 
-                // Kötelező termékmezős termék a kártyáról: a termékoldalon tölthető ki
-                if (res.redirect_url) {
+                // Kötelező termékmezős termék a kártyáról: a termékoldalon tölthető ki. Az éppen nyitott lapra nem
+                // navigálunk (az csak csendes újratöltés lenne): ilyenkor a hiba itt jelenik meg.
+                if (res.redirect_url && !self.isCurrentPage(res.redirect_url)) {
                     window.location.href = res.redirect_url;
                     return;
                 }
@@ -142,6 +148,16 @@ var WebshopSite = window.WebshopSite || {
             data[field.attr('name')] = field.val();
         });
         return data;
+    },
+
+    isCurrentPage: function(url) {
+        try {
+            const target = new URL(url, window.location.href);
+            const path = function(p) { return p.replace(/\/+$/, ''); };
+            return target.origin === window.location.origin && path(target.pathname) === path(window.location.pathname);
+        } catch (e) {
+            return false;
+        }
     },
 
     // Osztálycsere, nem `hidden`: a .invalid-feedback csak .d-block-kal látszik a jelölő- és rádiócsoportoknál is
