@@ -29,6 +29,21 @@ class WebshopHelper
         return __('webshop::common.money', ['amount' => self::number($amount, $decimals)]);
     }
 
+    /**
+     * Összeg a rendelés pénznemében, a levelekhez (2026-11-30, Dr. Juice H5): forintnál (és üres pénznemnél) ugyanaz,
+     * mint a money() — „13 650 Ft”, ahogy a site is írja —, más pénznemnél a szám mellé a kód kerül („1 250 EUR”).
+     */
+    public static function orderMoney($amount, ?string $currency = null, int $decimals = 0): string
+    {
+        $currency = strtoupper(trim((string) $currency));
+
+        if ($currency === '' || $currency === 'HUF') {
+            return self::money($amount, $decimals);
+        }
+
+        return self::number($amount, $decimals) . ' ' . $currency;
+    }
+
     public static function date($value): string
     {
         return self::formatDate($value, 'date');

@@ -39,7 +39,7 @@ class WebshopOrderMail extends Mailable
     public function build()
     {
         // A tárgy itt, a build()-ben dől el: a Mailable::locale() csak a build/render köré állítja a nyelvet.
-        $subject = $this->customContent && $this->customContent->title ? $this->customContent->title : ($this->order->type === WebshopOrder::TYPE_QUOTE ? __('webshop::mail.order.subject_quote') : __('webshop::mail.order.subject'));
+        $subject = $this->subjectLine();
 
         $settings = ContactSettings::find(1);
         $contactData = $settings->contact_data;
@@ -79,5 +79,22 @@ class WebshopOrderMail extends Mailable
         }
 
         return $mail;
+    }
+
+    /**
+     * A levél tárgya a rendelésszámmal (2026-11-30, Dr. Juice H6): „Rendelés visszaigazolása – 20261130-PEXN”.
+     * Az admin „Email szerkesztése” egyedi tárgya elsőbbséget kap; abban a `:number` és a `{number}` helyére is a
+     * rendelésszám kerül.
+     */
+    protected function subjectLine(): string
+    {
+        $number = (string) $this->order->order_number;
+        $custom = $this->customContent ? trim((string) $this->customContent->title) : '';
+
+        if ($custom !== '') {
+            return strtr($custom, [':number' => $number, '{number}' => $number]);
+        }
+
+        return __($this->order->type === WebshopOrder::TYPE_QUOTE ? 'webshop::mail.order.subject_quote' : 'webshop::mail.order.subject', ['number' => $number]);
     }
 }

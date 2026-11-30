@@ -52,7 +52,7 @@
                                 <td style="border: 1px solid #ddd; padding: 8px;">{{ $item->product_name }}</td>
                                 <td style="border: 1px solid #ddd; padding: 8px; text-align: center;">{{ trans_choice('webshop::common.quantity_pcs', $item->quantity, ['count' => $item->quantity]) }}</td>
                                 @if($showPrices)
-                                    <td style="border: 1px solid #ddd; padding: 8px; text-align: right;">{{ WsFormat::money($item->total_price) }}</td>
+                                    <td style="border: 1px solid #ddd; padding: 8px; text-align: right;">{{ WsFormat::orderMoney($item->total_price, $order->currency) }}</td>
                                 @endif
                             </tr>
                         @endforeach

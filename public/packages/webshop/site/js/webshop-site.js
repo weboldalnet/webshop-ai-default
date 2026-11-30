@@ -64,14 +64,19 @@ var WebshopSite = window.WebshopSite || {
                     return;
                 }
 
-                if (res.field_errors) {
-                    self.showLineFieldErrors(res.field_errors);
-                }
+                /*
+                    Termékmező-hiba (H12, 2026-11-30): a hiba a mező alatt jelenik meg (görgetéssel), toast nem kell
+                    mellé — ugyanaz a szöveg kétszer, mobilon a tartalmat takarva. Toast csak akkor, ha a lapon nincs
+                    a hibás mező (pl. árnyékolt termékoldal mezők nélkül), különben a vásárló nem látná a hibát.
+                */
+                const fieldErrorsShown = res.field_errors ? self.showLineFieldErrors(res.field_errors) : false;
 
                 if (!res.success) {
                     // Elutasítás (elfogyott termék). Enélkül a gomb némán nem csinál
                     // semmit, és a vásárló nem tudja meg, miért.
-                    self.showToast(res.level || 'error', res.message);
+                    if (!fieldErrorsShown) {
+                        self.showToast(res.level || 'error', res.message);
+                    }
                     return;
                 }
 
@@ -182,6 +187,9 @@ var WebshopSite = window.WebshopSite || {
                 first.scrollIntoView({behavior: 'smooth', block: 'center'});
             }
         }
+
+        // megjelent-e legalább egy hiba a lapon (az add-to-cart ág ettől függően ad toastot)
+        return !!first;
     },
 
     initCompare: function() {

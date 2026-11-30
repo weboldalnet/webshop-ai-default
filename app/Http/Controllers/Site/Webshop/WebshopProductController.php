@@ -9,6 +9,7 @@ use Weboldalnet\WebshopAiDefault\Models\WebshopProduct;
 use Weboldalnet\WebshopAiDefault\Models\WebshopTranslation;
 use Weboldalnet\WebshopAiDefault\Services\Webshop\WebshopSettingsService;
 use Weboldalnet\WebshopAiDefault\Services\Webshop\WebshopTranslationService;
+use Weboldalnet\WebshopAiDefault\Support\WebshopSearchText;
 
 class WebshopProductController extends Controller
 {
@@ -60,33 +61,31 @@ class WebshopProductController extends Controller
         ])->render();
     }
 
-    /** A kereső lekérdezése (a lenyíló és a teljes találati oldal közös feltétele). */
+    /**
+     * A kereső lekérdezése (a lenyíló és a teljes találati oldal közös feltétele).
+     *
+     * Ékezettől és kisbetűtől független (2026-11-30, Dr. Juice H3): „szajoblogeto” ugyanazt találja, mint
+     * „Szájöblögető” — a WebshopSearchText mindkét oldalt egyszerűsíti, a beírt % és _ jel betű szerint értendő.
+     */
     private function searchQuery(string $searchTerm)
     {
-        // ILIKE: a Postgres kis-nagybetű független illesztése.
-        // A minta-karaktereket escape-eljük, különben a beírt % vagy _ jel
-        // mindenre illeszkedne (a % "bármi", a _ "egy tetszőleges karakter").
-        $escapeCharacters = '%_' . chr(92);
-        $pattern = '%' . addcslashes($searchTerm, $escapeCharacters) . '%';
-
         $siteLocale = WebshopTranslationService::siteLocale();
 
         return WebshopProduct::active()
             ->with('category')
-            ->where(function ($q) use ($pattern, $siteLocale) {
-                $q->where('name', 'ilike', $pattern)
-                    ->orWhere('secondary_name', 'ilike', $pattern)
-                    ->orWhere('sku', 'ilike', $pattern)
-                    ->orWhere('short_desc', 'ilike', $pattern);
+            ->where(function ($q) use ($searchTerm, $siteLocale) {
+                WebshopSearchText::whereContains($q, 'name', $searchTerm);
+                foreach (['secondary_name', 'sku', 'short_desc'] as $column) {
+                    WebshopSearchText::orWhereContains($q, $column, $searchTerm);
+                }
 
                 // nem alapnyelven a lefordított név és leírás is találat
                 if ($siteLocale !== null) {
-                    $q->orWhereIn('id', WebshopTranslation::query()
+                    $q->orWhereIn('id', WebshopSearchText::whereContains(WebshopTranslation::query()
                         ->select('record_id')
                         ->where('type', WebshopProduct::TRANSLATION_TYPE)
                         ->where('locale', $siteLocale)
-                        ->whereIn('field', ['name', 'secondary_name', 'short_desc'])
-                        ->where('value', 'ilike', $pattern));
+                        ->whereIn('field', ['name', 'secondary_name', 'short_desc']), 'value', $searchTerm));
                 }
             });
     }

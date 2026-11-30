@@ -1,3 +1,37 @@
+## [1.2.2] - 2026-11-30
+Javítások a Dr. Juice tesztelése alapján (H3, H5, H6, H12, galéria-sorrend); visszafelé kompatibilis, migrációt nem
+igényel. Frissítés után **a publikált site JS-t frissíteni kell**: `php artisan vendor:publish --tag=webshop-assets --force`
+(változott a `webshop-site.js`).
+
+- **Ékezet nélküli keresés** (H3): a fejléc-kereső lenyílója és a `/webshop/kereses` találati oldal közös lekérdezése
+  ékezettől és kis-/nagybetűtől független — „szajoblogeto”, „SZÁJÖBLÖGETŐ” és „szájöblögető” ugyanazt találja (eddig az
+  ékezet nélküli 0 találatot adott). Új `Support\WebshopSearchText` (`fold()`, `whereContains()`, `orWhereContains()`):
+  mindkét oldal `translate(lower(…))`-szel egyszerűsítve, a nagybetűs ékezetesekkel együtt (C nyelvi beállítású
+  adatbázisban a `lower()` csak az ASCII-t kisbetűsíti). Nem kell hozzá `unaccent` kiterjesztés, PostgreSQL 9.4-en is
+  fut. A nem alapnyelvi fordítások (név, alcím, rövid leírás) keresése is így megy; a név, az alcím, a cikkszám és a
+  rövid leírás kereshető, a beírt `%` és `_` betű szerint értendő.
+- **Összegek a levelekben „Ft”-tal** (H5): a vásárlói visszaigazolás, az admin-értesítő és a lemondott rendelés levele
+  eddig „13 650 HUF”-ot írt, a site „13 650 Ft”-ot. Új `WsFormat::orderMoney($összeg, $pénznem)`: forintnál (és üres
+  pénznemnél) a site formázása (`WsFormat::money()`), más pénznemnél a szám mellé a kód kerül („1 250 EUR”). Minden
+  levél-összeg ezt használja. Árnyékolt levélnézetben a `WsFormat::number(x) {{ $order->currency }}` cserélendő
+  `WsFormat::orderMoney(x, $order->currency)`-re.
+- **Rendelésszám a vásárlói levél tárgyában** (H6): „Rendelés visszaigazolása – 20261130-PEXN” (árajánlatkérésnél
+  „Árajánlatkérés visszaigazolása – …”); a `webshop::mail.order.subject` és `subject_quote` fordítás (hu, en) `:number`
+  helyőrzőt kapott. Az admin „Email szerkesztése” egyedi tárgya továbbra is elsőbbséget kap, és abban a `:number` és a
+  `{number}` helyére is a rendelésszám kerül (a mező alatt súgó jelzi). Projekt-szintű nyelvi felülírásnál
+  (`lang/vendor/webshop/*/mail.php`) a `:number` a saját `order.subject` szövegbe teendő.
+- **Kötelező termékmező hibája egyszer** (H12): a `webshop-site.js` Kosárba-ága `field_errors` esetén nem ad toastot,
+  a hiba csak a mező alatt jelenik meg (szükség esetén odagörget). Ha a lapon nincs a hibás mező (pl. árnyékolt
+  termékoldal mezők nélkül), a toast marad. A `showLineFieldErrors()` visszaadja, megjelent-e hiba. A projektekben a
+  dupla toastot elnyomó kerülő (pl. Dr. Juice `public/js/drjuice.js`, „H12”) a frissítés és a JS újrapublikálása után
+  kivehető.
+- **Galéria-sorrend**: a `WebshopProduct::galleryImages()`, `defaultGalleryImages()` és `secondaryGalleryImages()`
+  kapcsolat `sort_order`, majd `id` szerint rendez, így a termékoldal galériája és az extra galéria az admin húzásos
+  sorrendjét mutatja (eddig az adatbázis tetszőleges sorrendjét). Az összesítő lekérdezéseket (`max`, `count`) nem
+  érinti.
+- Tesztek: a demó-projekt `tests/Feature/Webshop` mappájában `SearchTest`, `OrderMailTest`, `ProductGalleryTest`; a
+  JS-ág tesztje függőség nélkül a csomagban: `node --test "tests/js/*.test.js"`.
+
 ## [1.2.1] - 2026-11-27
 Egy javítás és egy új bővítési pont; visszafelé kompatibilis, migrációt nem igényel. Frissítés után
 `php artisan vendor:publish --tag=webshop-assets --force` (változott a `webshop-site.js`).

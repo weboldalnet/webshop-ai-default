@@ -103,9 +103,14 @@ class WebshopProduct extends Model
     public function category() { return $this->belongsTo(WebshopCategory::class, 'category_id'); }
     public function label() { return $this->belongsTo(WebshopProductLabel::class, 'label_id'); }
     public function productProperties() { return $this->hasMany(WebshopProductProperty::class, 'product_id'); }
-    public function galleryImages() { return $this->hasMany(WebshopProductGalleryImage::class, 'product_id'); }
-    public function defaultGalleryImages() { return $this->hasMany(WebshopProductGalleryImage::class, 'product_id')->where('gallery_type', 'default'); }
-    public function secondaryGalleryImages() { return $this->hasMany(WebshopProductGalleryImage::class, 'product_id')->where('gallery_type', 'secondary'); }
+    /*
+     * A galéria képei az admin húzásos sorrendjében (sort_order, egyezésnél a feltöltés sorrendje) — 2026-11-30, a
+     * vásárlói galéria eddig az adatbázis tetszőleges sorrendjét mutatta. Az összesítő lekérdezésekből (max, count)
+     * a Laravel maga hagyja el az ORDER BY-t, így azok változatlanul működnek.
+     */
+    public function galleryImages() { return $this->hasMany(WebshopProductGalleryImage::class, 'product_id')->orderBy('sort_order')->orderBy('id'); }
+    public function defaultGalleryImages() { return $this->galleryImages()->where('gallery_type', 'default'); }
+    public function secondaryGalleryImages() { return $this->galleryImages()->where('gallery_type', 'secondary'); }
     public function productDocuments() { return $this->hasMany(WebshopProductDocument::class, 'product_id'); }
     public function reviews() { return $this->hasMany(WebshopProductReview::class, 'product_id'); }
 

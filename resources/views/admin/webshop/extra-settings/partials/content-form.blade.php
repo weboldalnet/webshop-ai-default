@@ -15,6 +15,9 @@
                     <div class="form-group">
                         <label>Cím / Tárgy</label>
                         <input type="text" name="title" class="form-control" value="{{ $content->title ?? '' }}">
+                        @if($type === 'email')
+                            <span class="text-muted fs-14">A tárgyban a :number helyére a rendelésszám kerül. Üresen hagyva az alap tárgy megy ki, a rendelésszámmal.</span>
+                        @endif
                     </div>
 
                     <div class="form-group">

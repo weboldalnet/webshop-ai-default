@@ -49,8 +49,8 @@
                                 </td>
                                 <td style="border: 1px solid #ddd; padding: 8px; text-align: center;">{{ $item->quantity }}</td>
                                 @if($showPrices && $order->total_price > 0)
-                                    <td style="border: 1px solid #ddd; padding: 8px; text-align: right;">{{ WsFormat::number($item->unit_price) }} {{ $order->currency }}</td>
-                                    <td style="border: 1px solid #ddd; padding: 8px; text-align: right;">{{ WsFormat::number($item->total_price) }} {{ $order->currency }}</td>
+                                    <td style="border: 1px solid #ddd; padding: 8px; text-align: right;">{{ WsFormat::orderMoney($item->unit_price, $order->currency) }}</td>
+                                    <td style="border: 1px solid #ddd; padding: 8px; text-align: right;">{{ WsFormat::orderMoney($item->total_price, $order->currency) }}</td>
                                 @endif
                             </tr>
                         @endforeach
@@ -63,14 +63,14 @@
                         <tfoot>
                             <tr>
                                 <td colspan="3" style="border: 1px solid #ddd; padding: 8px; text-align: right;">{{ __('webshop::mail.order.items_total') }}</td>
-                                <td style="border: 1px solid #ddd; padding: 8px; text-align: right;">{{ WsFormat::number($wsBreakdown['items']) }} {{ $order->currency }}</td>
+                                <td style="border: 1px solid #ddd; padding: 8px; text-align: right;">{{ WsFormat::orderMoney($wsBreakdown['items'], $order->currency) }}</td>
                             </tr>
 
                             @if($order->shipping_method)
                                 <tr>
                                     <td colspan="3" style="border: 1px solid #ddd; padding: 8px; text-align: right;">{{ __('webshop::mail.order.shipping_fee') }}</td>
                                     <td style="border: 1px solid #ddd; padding: 8px; text-align: right;">
-                                        {{ $wsBreakdown['shipping'] > 0 ? WsFormat::number($wsBreakdown['shipping']) . ' ' . $order->currency : __('webshop::mail.order.free') }}
+                                        {{ $wsBreakdown['shipping'] > 0 ? WsFormat::orderMoney($wsBreakdown['shipping'], $order->currency) : __('webshop::mail.order.free') }}
                                     </td>
                                 </tr>
                             @endif
@@ -81,7 +81,7 @@
                                         {{ $order->coupon_code ? __('webshop::mail.order.coupon_discount_code', ['code' => $order->coupon_code]) : __('webshop::mail.order.coupon_discount') }}
                                     </td>
                                     <td style="border: 1px solid #ddd; padding: 8px; text-align: right; color: #1e7e34;">
-                                        -{{ WsFormat::number($wsBreakdown['discount']) }} {{ $order->currency }}
+                                        -{{ WsFormat::orderMoney($wsBreakdown['discount'], $order->currency) }}
                                     </td>
                                 </tr>
                             @endif
@@ -89,7 +89,7 @@
                             @if($wsBreakdown['cod'] > 0)
                                 <tr>
                                     <td colspan="3" style="border: 1px solid #ddd; padding: 8px; text-align: right;">{{ __('webshop::mail.order.cod_fee') }}</td>
-                                    <td style="border: 1px solid #ddd; padding: 8px; text-align: right;">{{ WsFormat::number($wsBreakdown['cod']) }} {{ $order->currency }}</td>
+                                    <td style="border: 1px solid #ddd; padding: 8px; text-align: right;">{{ WsFormat::orderMoney($wsBreakdown['cod'], $order->currency) }}</td>
                                 </tr>
                             @endif
 
@@ -97,7 +97,7 @@
                                 <tr>
                                     <td colspan="3" style="border: 1px solid #ddd; padding: 8px; text-align: right;">{{ $wsAdjustment['label'] }}</td>
                                     <td style="border: 1px solid #ddd; padding: 8px; text-align: right; @if($wsAdjustment['amount'] < 0) color: #1e7e34; @endif">
-                                        {{ $wsAdjustment['amount'] < 0 ? '-' : '' }}{{ WsFormat::number(abs($wsAdjustment['amount'])) }} {{ $order->currency }}
+                                        {{ $wsAdjustment['amount'] < 0 ? '-' : '' }}{{ WsFormat::orderMoney(abs($wsAdjustment['amount']), $order->currency) }}
                                     </td>
                                 </tr>
                             @endforeach
@@ -105,13 +105,13 @@
                             @if($wsBreakdown['other'] > 0)
                                 <tr>
                                     <td colspan="3" style="border: 1px solid #ddd; padding: 8px; text-align: right;">{{ __('webshop::mail.order.other_fees') }}</td>
-                                    <td style="border: 1px solid #ddd; padding: 8px; text-align: right;">{{ WsFormat::number($wsBreakdown['other']) }} {{ $order->currency }}</td>
+                                    <td style="border: 1px solid #ddd; padding: 8px; text-align: right;">{{ WsFormat::orderMoney($wsBreakdown['other'], $order->currency) }}</td>
                                 </tr>
                             @endif
 
                             <tr style="font-weight: bold; background-color: #f9f9f9;">
                                 <td colspan="3" style="border: 1px solid #ddd; padding: 8px; text-align: right;">{{ __('webshop::mail.order.grand_total') }}</td>
-                                <td style="border: 1px solid #ddd; padding: 8px; text-align: right;">{{ WsFormat::number($order->total_price) }} {{ $order->currency }}</td>
+                                <td style="border: 1px solid #ddd; padding: 8px; text-align: right;">{{ WsFormat::orderMoney($order->total_price, $order->currency) }}</td>
                             </tr>
                         </tfoot>
                     @endif

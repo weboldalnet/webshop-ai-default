@@ -13,8 +13,8 @@ return [
 
     // Rendelés / árajánlatkérés visszaigazolása (order-mail)
     'order' => [
-        'subject' => 'Rendelés visszaigazolása',
-        'subject_quote' => 'Árajánlatkérés visszaigazolása',
+        'subject' => 'Rendelés visszaigazolása – :number',
+        'subject_quote' => 'Árajánlatkérés visszaigazolása – :number',
         'details_title' => 'Rendelés adatai (#:number)',
         'qty_short' => 'Mh.',
         'items_total' => 'Termékek összesen:',

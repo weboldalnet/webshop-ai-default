@@ -42,22 +42,22 @@
                                     <br><small style="color: #555;">{{ $item->optionsDescription() }}</small>
                                 @endif
                             </td>
-                            <td style="border-bottom: 1px solid #eee; padding: 6px 0; text-align: right; white-space: nowrap;">{{ WsFormat::number($item->total_price) }} {{ $order->currency }}</td>
+                            <td style="border-bottom: 1px solid #eee; padding: 6px 0; text-align: right; white-space: nowrap;">{{ WsFormat::orderMoney($item->total_price, $order->currency) }}</td>
                         </tr>
                     @endforeach
                     @if($wsBreakdown['shipping'] > 0)
-                        <tr><td style="padding: 4px 0; color: #555;">Szállítási díj</td><td style="padding: 4px 0; text-align: right;">{{ WsFormat::number($wsBreakdown['shipping']) }} {{ $order->currency }}</td></tr>
+                        <tr><td style="padding: 4px 0; color: #555;">Szállítási díj</td><td style="padding: 4px 0; text-align: right;">{{ WsFormat::orderMoney($wsBreakdown['shipping'], $order->currency) }}</td></tr>
                     @endif
                     @if($wsBreakdown['cod'] > 0)
-                        <tr><td style="padding: 4px 0; color: #555;">Utánvét díja</td><td style="padding: 4px 0; text-align: right;">{{ WsFormat::number($wsBreakdown['cod']) }} {{ $order->currency }}</td></tr>
+                        <tr><td style="padding: 4px 0; color: #555;">Utánvét díja</td><td style="padding: 4px 0; text-align: right;">{{ WsFormat::orderMoney($wsBreakdown['cod'], $order->currency) }}</td></tr>
                     @endif
                     @if($wsBreakdown['discount'] > 0)
-                        <tr><td style="padding: 4px 0; color: #555;">Kuponkedvezmény @if($order->coupon_code)({{ $order->coupon_code }})@endif</td><td style="padding: 4px 0; text-align: right;">-{{ WsFormat::number($wsBreakdown['discount']) }} {{ $order->currency }}</td></tr>
+                        <tr><td style="padding: 4px 0; color: #555;">Kuponkedvezmény @if($order->coupon_code)({{ $order->coupon_code }})@endif</td><td style="padding: 4px 0; text-align: right;">-{{ WsFormat::orderMoney($wsBreakdown['discount'], $order->currency) }}</td></tr>
                     @endif
                     @foreach($wsBreakdown['adjustments'] as $wsAdjustment)
-                        <tr><td style="padding: 4px 0; color: #555;">{{ $wsAdjustment['label'] }}</td><td style="padding: 4px 0; text-align: right;">{{ $wsAdjustment['amount'] < 0 ? '-' : '' }}{{ WsFormat::number(abs($wsAdjustment['amount'])) }} {{ $order->currency }}</td></tr>
+                        <tr><td style="padding: 4px 0; color: #555;">{{ $wsAdjustment['label'] }}</td><td style="padding: 4px 0; text-align: right;">{{ $wsAdjustment['amount'] < 0 ? '-' : '' }}{{ WsFormat::orderMoney(abs($wsAdjustment['amount']), $order->currency) }}</td></tr>
                     @endforeach
-                    <tr><td style="padding: 8px 0; font-weight: bold; border-top: 2px solid #333;">Végösszeg</td><td style="padding: 8px 0; text-align: right; font-weight: bold; border-top: 2px solid #333;">{{ WsFormat::number($order->total_price) }} {{ $order->currency }}</td></tr>
+                    <tr><td style="padding: 8px 0; font-weight: bold; border-top: 2px solid #333;">Végösszeg</td><td style="padding: 8px 0; text-align: right; font-weight: bold; border-top: 2px solid #333;">{{ WsFormat::orderMoney($order->total_price, $order->currency) }}</td></tr>
                 </table>
 
                 @if($order->source)

@@ -10,8 +10,8 @@ return [
     'qty_short' => 'Qty',
 
     'order' => [
-        'subject' => 'Order confirmation',
-        'subject_quote' => 'Confirmation of your quote request',
+        'subject' => 'Order confirmation – :number',
+        'subject_quote' => 'Confirmation of your quote request – :number',
         'details_title' => 'Order details (#:number)',
         'qty_short' => 'Qty',
         'items_total' => 'Products total:',
