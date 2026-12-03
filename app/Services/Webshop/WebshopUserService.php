@@ -125,27 +125,17 @@ class WebshopUserService
         });
     }
 
-    /** Az adatvédelmi tájékoztató / ÁSZF címe a pénztár beállításaiból (ha meg van adva). */
+    /**
+     * Az adatvédelmi tájékoztató / ÁSZF címe a regisztrációs űrlaphoz. Közös forrás a rendelési levéllel: a webshop
+     * beállítása, az adatvédelmi tájékoztatónál ennek híján a core Beállítások › Dokumentumok közé feltöltött fájl.
+     */
     public static function documentUrl(string $name): ?string
     {
-        $prefix = match ($name) {
-            'privacy' => 'site_checkout_privacy',
-            'terms' => 'site_checkout_tos',
+        return match ($name) {
+            'privacy' => WebshopLegalInfoService::privacyUrl(),
+            'terms' => WebshopLegalInfoService::termsUrl(),
             default => null,
         };
-
-        if (!$prefix) {
-            return null;
-        }
-
-        foreach (['_url', '_path'] as $suffix) {
-            $value = trim((string) WebshopSettingsService::get($prefix . $suffix, ''));
-            if ($value !== '') {
-                return $value;
-            }
-        }
-
-        return null;
     }
 
     /**

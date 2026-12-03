@@ -14,9 +14,9 @@
         /*
            A PÉNZTÁR SZAKASZOKBÓL (2026-11-27, WebshopCheckoutSections): helyenként (top / left / right / main),
            láthatóság és sorrend szerint. A projekt és a modulok szakaszt cserélhetnek, kivehetnek, áthelyezhetnek
-           vagy szúrhatnak be — ezt a nézetet nem kell lemásolni. Az alap szakaszlista a korábbi pénztárt adja ki
-           változatlanul: felül az értesítő és a kosár, balra a személyes adatok és a szállítási mód, jobbra a
-           szállítási cím, a számlázás és a fizetés, alul a kérdőív, a kupon, a megjegyzés és az összesítő.
+           vagy szúrhatnak be — ezt a nézetet nem kell lemásolni. Az alap szakaszlista:
+           felül az értesítő és a kosár, balra a személyes adatok, a szállítási mód és alatta a
+           szállítási cím, jobbra a számlázás és a fizetés, alul a kérdőív, a kupon, a megjegyzés és az összesítő.
         */
         $wsLayout = $checkoutLayout;
         $wsHasColumns = !empty($wsLayout['left']) || !empty($wsLayout['right']);

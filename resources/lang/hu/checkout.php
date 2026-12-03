@@ -72,6 +72,7 @@ return [
     'shipping' => [
         'title' => 'Szállítási mód',
         'free' => 'ingyenes',
+        'required' => 'Válaszd ki a szállítási módot.',
     ],
 
     // partials/gls-parcel-shop.blade.php

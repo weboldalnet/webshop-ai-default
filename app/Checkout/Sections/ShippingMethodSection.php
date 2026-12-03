@@ -7,7 +7,10 @@ use Weboldalnet\WebshopAiDefault\Checkout\WebshopCheckoutContext;
 use Weboldalnet\WebshopAiDefault\Checkout\WebshopCheckoutSection;
 use Weboldalnet\WebshopAiDefault\Services\Webshop\Commerce\WebshopCommerceService;
 
-/** Szállítási mód (csoportosítva, csomagpont-választóval). Ajánlatkérésnél és választható mód nélkül rejtett. */
+/**
+ * Szállítási mód (csoportosítva, csomagpont-választóval). Ajánlatkérésnél és választható mód nélkül rejtett.
+ * A vásárló maga választja ki (2026-12-03): nincs előre kijelölt mód, a választás kötelező.
+ */
 class ShippingMethodSection extends WebshopCheckoutSection
 {
     public function key(): string
@@ -42,7 +45,7 @@ class ShippingMethodSection extends WebshopCheckoutSection
 
     public function rules(Request $request, WebshopCheckoutContext $context): array
     {
-        $rules = ['shipping_method' => 'nullable|string|in:' . implode(',', array_keys($context->shippingMethods()))];
+        $rules = ['shipping_method' => 'required|string|in:' . implode(',', array_keys($context->shippingMethods()))];
 
         // csomagpontos szállításnál kötelező az átvevőpont, e nélkül a futárszolgálati címke nem készíthető el
         if (WebshopCommerceService::isParcelShopMethod($request->input('shipping_method'))) {
@@ -50,5 +53,10 @@ class ShippingMethodSection extends WebshopCheckoutSection
         }
 
         return $rules;
+    }
+
+    public function messages(): array
+    {
+        return ['shipping_method.required' => __('webshop::checkout.shipping.required')];
     }
 }

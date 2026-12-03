@@ -75,6 +75,10 @@ return [
         'proof_required_help' => 'Only customers who bought the product from us can write a review. Please enter your order number and the e-mail address you used when ordering.',
         'proof_optional_help' => 'If you bought the product from us, enter your order number and the e-mail address you used when ordering – your review will then be marked “Verified buyer”.',
         'email' => 'E-mail address',
+        // JOGI SZÖVEG — az angol változatot jogásznak ellenőriznie kell (GDPR 13. cikk)
+        'privacy' => 'Your review appears on the product page under the name you enter. We only ask for the order number and e-mail address to confirm your purchase; they are not displayed.',
+        'privacy_notice' => 'You can read about how we process your data in our :link.',
+        'privacy_notice_link' => 'Privacy Notice',
         'submit' => 'Send',
     ],
 

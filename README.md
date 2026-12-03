@@ -557,8 +557,12 @@ A `config/webshop.php` › `statistics` listája ugyanígy működik.
 ### Pénztár szakaszokból (`Weboldalnet\WebshopAiDefault\Checkout\WebshopCheckoutSection`)
 A pénztár szakaszlistából épül fel (`WebshopCheckoutSections`): kulcs, nézet, hely (`top` a form előtt, `left` /
 `right` a két oszlop, `main` alul saját szélességgel), sorrend, láthatóság és **saját validációs szabályok**. Az alap
-lista a megszokott pénztárt adja ki: `notice_top`, `cart_items` | `personal_data`, `shipping` | `shipping_address`,
+lista a megszokott pénztárt adja ki: `notice_top`, `cart_items` | `personal_data`, `shipping`, `shipping_address` |
 `billing`, `payment` | `qa`, `coupon`, `note`, `notice_bottom`, `summary`.
+
+Előbb a szállítási mód, utána a cím (1.3.0): nincs előre kijelölt mód (kivéve, ha csak egy van), a választás kötelező, a
+szállítási cím csak a vásárló címére szállító módnál jelenik meg. Előre kijelölt első mód:
+`config/webshop.php` › `checkout_preselect_shipping`.
 
 ```php
 // app/Providers/WebshopServiceProvider.php › boot()

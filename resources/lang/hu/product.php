@@ -82,6 +82,10 @@ return [
         'proof_required_help' => 'Véleményt csak a terméket nálunk megvásárló vevők írhatnak. Add meg a rendelésszámodat és a rendeléskor használt e-mail-címedet.',
         'proof_optional_help' => 'Ha a terméket nálunk vásároltad, add meg a rendelésszámodat és a rendeléskor használt e-mail-címedet – a véleményed így „Ellenőrzött vásárló” jelölést kap.',
         'email' => 'E-mail-cím',
+        'privacy' => 'A véleményed a megadott névvel jelenik meg a termékoldalon. A rendelésszámot és az e-mail-címet csak a vásárlás igazolásához kérjük, ezek nem jelennek meg.',
+        // :link = <a> az Adatkezelési tájékoztatóra (privacy_notice_link a felirata)
+        'privacy_notice' => 'Az adatkezelésről az :link olvashatsz.',
+        'privacy_notice_link' => 'Adatkezelési tájékoztatóban',
         'submit' => 'Küldés',
     ],
 

@@ -201,6 +201,12 @@ class WebshopCheckoutSections
         return [$rules, $messages];
     }
 
+    /** Látszik-e (nincs kivéve, és a feltételei teljesülnek) az adott kulcsú szakasz. */
+    public static function isVisible(string $key, WebshopCheckoutContext $context): bool
+    {
+        return isset(self::visible($context)[$key]);
+    }
+
     /** @return array<string, array{section: WebshopCheckoutSection, region: string, sort: int}> */
     private static function visible(WebshopCheckoutContext $context): array
     {

@@ -1,5 +1,5 @@
 {{--
-    Pénztár / számlázási adatok — saját doboz a jobb oszlopban, a szállítási cím alatt.
+    Pénztár / számlázási adatok — saját doboz a jobb oszlopban.
 
     A „Megegyezik a szállítással” jelölőtől függően nyílik ki (webshop-site.js initCheckout()).
     Személyes átvételnél és csomagpontnál nincs saját szállítási cím: ilyenkor a jelölő

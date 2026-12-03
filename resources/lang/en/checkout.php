@@ -62,6 +62,7 @@ return [
     'shipping' => [
         'title' => 'Shipping method',
         'free' => 'free',
+        'required' => 'Please choose a shipping method.',
     ],
 
     'gls' => [

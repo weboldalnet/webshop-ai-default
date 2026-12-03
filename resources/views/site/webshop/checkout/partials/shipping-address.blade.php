@@ -1,15 +1,16 @@
 {{--
-    Pénztár / szállítási cím — saját doboz a jobb oszlop tetején, alatta a számlázási adatok.
+    Pénztár / szállítási cím — saját doboz a bal oszlopban, a szállítási mód alatt (ajánlatkérésnél,
+    ahol nincs szállítási mód, a jobb oszlop tetején).
 
-    Személyes átvételnél és átvevőpontos módoknál nincs saját szállítási cím: ilyenkor a
-    wsUpdateShippingAddress() (partials/scripts.blade.php) a #ws-shipping-address-block
-    dobozt elrejti, és a mezők nem kötelezők.
+    Csak a vásárló címére szállító módnál látszik és kötelező; választott mód nélkül, személyes
+    átvételnél és átvevőpontnál nem. A wsUpdateShippingAddress() (partials/scripts.blade.php)
+    kapcsolja – ezért indul rejtve, ha van választható szállítási mód.
     Bejelentkezett vásárlónál (commerce-users) a mezők a fiókból töltődnek ki ($checkoutPrefill).
 --}}
 @php
     $wsSavedShipping = $checkoutPrefill['shipping_addresses'] ?? [];
 @endphp
-<div id="ws-shipping-address-block" class="card shadow-sm border-0 mb-4">
+<div id="ws-shipping-address-block" class="card shadow-sm border-0 mb-4" @if($wsShippingEnabled ?? false) style="display:none;" @endif>
     <div class="card-header bg-primary text-white font-weight-bold h5">{{ __('webshop::checkout.shipping_address.title') }}</div>
     <div class="card-body">
         {{-- Bejelentkezett vásárló mentett címei: választáskor kitölti a mezőket --}}

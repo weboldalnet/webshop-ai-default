@@ -32,7 +32,13 @@
         wsUpdateOnSitePayment();
         @endif
 
-        // Szállítási cím elrejtése személyes átvétel és átvevőpont esetén
+        // Van-e választható szállítási mód, amelyikből a vásárló még egyet sem választott
+        function wsShippingMethodMissing() {
+            var methods = $('input[type="radio"][name="shipping_method"]');
+            return methods.length > 0 && !methods.is(':checked');
+        }
+
+        // Szállítási cím: csak a vásárló címére szállító, már kiválasztott módnál látszik és kötelező
         function wsUpdateShippingAddress() {
             var selectedShipping = $('input[name="shipping_method"]:checked').val();
             var shippingBlock = $('#ws-shipping-address-block');
@@ -47,12 +53,12 @@
             var noOwnAddress = (selectedShipping === 'pickup')
                 || (parcelShopCodes.indexOf(selectedShipping) !== -1);
 
+            var needsAddress = !noOwnAddress && !wsShippingMethodMissing();
+            shippingBlock.toggle(needsAddress);
+            shippingBlock.find('.ws-shipping-address-input').prop('required', needsAddress);
+
             if (noOwnAddress) {
                 // Nincs saját szállítási cím, kötelező a számlázási cím
-                if (shippingBlock.length) {
-                    shippingBlock.hide();
-                    shippingBlock.find('.ws-shipping-address-input').prop('required', false);
-                }
                 billingSameBlock.hide();
                 billingFields.removeClass('pt-3');
                 $('#billingSameAsShipping').prop('checked', false);
@@ -60,10 +66,6 @@
                 billingCollapse.find('.js-billing-required').prop('required', true);
             } else {
                 // Házhozszállítás: van szállítási cím, választható az azonos számlázási cím
-                if (shippingBlock.length) {
-                    shippingBlock.show();
-                    shippingBlock.find('.ws-shipping-address-input').prop('required', true);
-                }
                 billingSameBlock.show();
                 billingFields.addClass('pt-3');
                 if ($('#billingSameAsShipping').is(':checked')) {
@@ -156,7 +158,8 @@
             wsCartTotal = Number(res.items) || 0;
             wsCouponDiscount = coupon;
             $('#ws-sum-items').text(wsHuf(wsCartTotal));
-            $('#ws-sum-shipping').text(Number(res.shipping) > 0 ? wsHuf(res.shipping) : wsText.free);
+            // választott mód nélkül még nincs díj: „—”, nem „Ingyenes”
+            $('#ws-sum-shipping').text(wsShippingMethodMissing() ? '—' : (Number(res.shipping) > 0 ? wsHuf(res.shipping) : wsText.free));
 
             $('#ws-sum-cod').text(wsHuf(cod));
             // Osztálycsere, nem hidden/display:none – a Bootstrap .d-flex

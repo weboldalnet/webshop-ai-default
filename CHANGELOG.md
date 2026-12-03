@@ -1,3 +1,48 @@
+## [1.3.0] - 2026-12-03
+**Pénztár: előbb a szállítási mód, utána a cím** (Dr. Juice, 2026-12-02). Ehhez migráció és újrapublikálás nem kell,
+de a pénztár alapviselkedése megváltozik:
+
+- Nincs előre kijelölt szállítási mód, a vásárló választ (hibás beküldés után a választása megmarad). Egyetlen
+  választható módnál az ki van jelölve.
+- A szállítási mód kötelező: „Válaszd ki a szállítási módot.” / „Please choose a shipping method.”
+  (`webshop::checkout.shipping.required`).
+- A szállítási cím csak a vásárló címére szállító módnál látszik és kötelező; mód nélkül, személyes átvételnél és
+  csomagpontnál nem. Ahol nincs választható mód (ajánlatkérés, kivett `shipping` szakasz), a cím továbbra is kötelező.
+- A cím doboza a bal oszlopban, a szállítási mód alatt áll (ajánlatkérésnél marad a jobb oszlop tetején).
+- Az összesítő szállítási díja választott mód nélkül „—” (eddig „Ingyenes”).
+- Új: `WebshopCheckoutSections::isVisible($kulcs, $context)`.
+
+Frissítési útmutató:
+- A régi előre kijelölés visszakapcsolható: `config/webshop.php` › `'checkout_preselect_shipping' => true`; a cím régi
+  helye: `WebshopCheckoutSections::move('shipping_address', 10, 'right')`.
+- Saját pénztár-nézetnél a beküldött űrlapban legyen `shipping_method` (pl. rejtett mezőben), ha van választható mód.
+  Árnyékolt `checkout/partials/scripts` vagy `shipping` nézetbe a változás átvezetendő.
+- **Kivehető projekt-kerülők (Dr. Juice)**: `app/Webshop/Checkout/ChosenShippingMethodSection.php` és
+  `ShippingAddressWhenNeededSection.php`; a `WebshopServiceProvider` két `use` sora, két `register()` hívása és a
+  `move('shipping_address', 30, 'left')`; a `public/js/drjuice.js` „Pénztár: előbb a szállítási mód” blokkja; a
+  `dj.cart.shipping_required` fordítás. Frissítés után bent hagyva sem okoznak hibát.
+- Tesztek: a demó-projekt `tests/Feature/Webshop` mappájában `CheckoutShippingFirstTest`.
+
+**Kártyacímek és adatkezelési linkek** (Dr. Juice AI-audit, 2026-12-02). Migráció nem kell, de **a publikált site CSS-t
+frissíteni kell**: `php artisan vendor:publish --tag=webshop-assets --force` (változott a `webshop-site.css`).
+
+- **Termékkártya címe**: a `.ws-product-card-title` (50 px) és a `.ws-product-card-sec-title` (20 px) fix magassága
+  megszűnt, a magasságot a sorkorlát (`-webkit-line-clamp`) adja. Több engedélyezett sornál vagy nagyobb sormagasságnál
+  sem vágódik a szöveg. A cím legalább két sornyi helyet foglal (`min-height: 2lh`), így a kártyák egy vonalban maradnak;
+  ahol ez nem kell, `min-height: 0`.
+- **Regisztráció (commerce-users)**: az adatvédelmi tájékoztató linkje a webshop beállítása híján a core Beállítások ›
+  Dokumentumok közé feltöltött tájékoztatóra mutat (`WebshopUserService::documentUrl()` →
+  `WebshopLegalInfoService::privacyUrl()` / `termsUrl()`). A link nyelvi változata is érvényesül.
+- **Pénztár**: az összesítő adatkezelési linkje ugyanígy visszaesik a core Dokumentumokra (eddig csak a webshop saját
+  beállítását nézte). Ahol csak a Dokumentumok közt van tájékoztató, ott frissítés után megjelenik a pénztárban az
+  „adatkezelésről … olvashatsz” sor. Árnyékolt `checkout/partials/summary` nézetbe a `$privLink` sora átvezetendő.
+- **Véleményablak**: rövid adatkezelési tájékoztatás a mezők alatt, feltöltött tájékoztatónál linkkel
+  (`webshop::product.review_form.privacy`, `privacy_notice`, `privacy_notice_link`).
+- **Kivehető projekt-kerülők (Dr. Juice)**: a `products/show` nézet `djReviewPrivacy` sablonja és szkriptje (bent hagyva
+  **két** tájékoztató sor látszik); a `WebshopServiceProvider` `registerAccountDocumentLinks()` függvénye és hívása; a
+  `_theme-dj-home.scss` két `height: auto` szabálya.
+- Tesztek: a demó-projekt `tests/Feature/Webshop` mappájában `DocumentLinksTest`.
+
 ## [1.2.2] - 2026-11-30
 Javítások a Dr. Juice tesztelése alapján (H3, H5, H6, H12, galéria-sorrend); visszafelé kompatibilis, migrációt nem
 igényel. Frissítés után **a publikált site JS-t frissíteni kell**: `php artisan vendor:publish --tag=webshop-assets --force`

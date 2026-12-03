@@ -88,15 +88,19 @@
     transform: scale(1.05);
 }
 
+/* A kártyacím magasságát a sorkorlát (line-clamp) adja, nem fix px: ha a gazdaprojekt több sort enged vagy nagyobb
+   sormagassággal ír, a szöveg nem vágódik. A min-height két sornyi hely (2lh, régi böngészőben 2.4em), hogy az egy- és
+   kétsoros címek alatt a kártyák tartalma egy vonalban maradjon. */
 .ws-product-card-title {
-    height: 50px;
+    min-height: 2.4em;
+    min-height: 2lh;
     overflow: hidden;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
 
     &.sec-title {
-        height: 26px;
+        min-height: 0;
         overflow: hidden;
         display: -webkit-box;
         -webkit-line-clamp: 1;
@@ -105,7 +109,6 @@
 }
 
 .ws-product-card-sec-title {
-    height: 20px;
     overflow: hidden;
     display: -webkit-box;
     -webkit-line-clamp: 1;

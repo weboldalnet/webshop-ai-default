@@ -1,10 +1,9 @@
 {{--
     Pénztár / 3. blokk: szállítási mód (csoportosítva) és az átvevőpont-választók.
 
-    A bal oszlopban, a személyes adatok alatt áll; a szállítási cím külön doboz a jobb oszlop
-    tetején (shipping-address.blade.php). Személyes átvételnél és átvevőpontos módoknál az a
-    doboz elrejtődik – ezt a lap alján lévő
-    wsUpdateShippingAddress() intézi (partials/scripts.blade.php).
+    A bal oszlopban, a személyes adatok alatt áll; a szállítási cím külön doboz alatta
+    (shipping-address.blade.php), és csak akkor látszik, ha a választott módhoz kell cím –
+    ezt a lap alján lévő wsUpdateShippingAddress() intézi (partials/scripts.blade.php).
 --}}
 <div class="card shadow-sm border-0 mb-4">
     <div class="card-header bg-primary text-white font-weight-bold h5">{{ __('webshop::checkout.shipping.title') }}</div>
@@ -16,18 +15,17 @@
                  futárszolgálatot – így nem egy hosszú, vegyes listából kell
                  választania. Egytagú csoportnál nincs alválasztás. --}}
             @php
-                // Az alapértelmezett mód a CSOPORTOK sorrendjét kövesse (házhoz szállítás →
-                // csomagpont → személyes átvétel), ne a providerek regisztrációs sorrendjét:
-                // utóbbinál a személyes átvétel került előre, és az volt előre kiválasztva.
+                // Nincs előre kijelölt mód (2026-12-03): a vásárló maga választ, és csak utána kérünk
+                // szállítási címet. Kivétel, ha egyetlen mód van (nincs miből választani), vagy ha a projekt
+                // visszakapcsolta az előre kijelölést (config: checkout_preselect_shipping) – ekkor az első
+                // csoport első módja, nem a providerek regisztrációs sorrendje szerinti első.
                 $wsDefaultMethod = null;
-                foreach (($shippingGroups ?? []) as $wsGroup) {
-                    if (!empty($wsGroup['methods'])) {
-                        $wsDefaultMethod = array_key_first($wsGroup['methods']);
-                        break;
-                    }
+                if (count($shippingMethods) === 1 || config('webshop.checkout_preselect_shipping', false)) {
+                    $wsFirstGroup = reset($shippingGroups);
+                    $wsDefaultMethod = array_key_first($wsFirstGroup['methods'] ?? $shippingMethods);
                 }
 
-                $wsSelectedMethod = old('shipping_method', $wsDefaultMethod ?? array_key_first($shippingMethods));
+                $wsSelectedMethod = (string) old('shipping_method', $wsDefaultMethod);
                 $wsSelectedGroup = null;
                 foreach (($shippingGroups ?? []) as $wsKind => $wsGroup) {
                     if (array_key_exists($wsSelectedMethod, $wsGroup['methods'])) {
@@ -42,7 +40,7 @@
                     <div class="custom-control custom-radio mb-2">
                         <input type="radio" name="shipping_group" id="sg_{{ $wsKind }}" value="{{ $wsKind }}"
                                class="custom-control-input js-ws-shipping-group"
-                               {{ $wsSelectedGroup === $wsKind ? 'checked' : '' }}>
+                               {{ $wsSelectedGroup === $wsKind ? 'checked' : '' }} required>
                         <label class="custom-control-label fw-600" for="sg_{{ $wsKind }}">{{ $wsGroup['label'] }}</label>
                     </div>
 

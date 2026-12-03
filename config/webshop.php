@@ -109,4 +109,10 @@ return [
      */
     'checkout_sections' => [],
     'checkout_steps' => false,
+
+    /*
+     | A pénztárban nincs előre kijelölt szállítási mód: a vásárló választ, és csak utána, csak házhoz szállításnál kérünk
+     | címet (2026-12-03). true = az első mód előre kijelölve (az 1.2-es viselkedés).
+     */
+    'checkout_preselect_shipping' => false,
 ];

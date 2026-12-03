@@ -66,6 +66,16 @@
                             </div>
                         </div>
                     </div>
+
+                    {{-- Adatkezelési tájékoztatás (GDPR 13. cikk): az űrlap nevet, e-mail-címet és rendelésszámot kér.
+                         Feltöltött tájékoztatónál linkkel, anélkül csak a mondat. --}}
+                    @php $wsReviewPrivacyUrl = \Weboldalnet\WebshopAiDefault\Services\Webshop\WebshopLegalInfoService::privacyUrl(); @endphp
+                    <p class="ws-review-privacy text-muted fs-14 mt-3 mb-0">
+                        {{ __('webshop::product.review_form.privacy') }}
+                        @if($wsReviewPrivacyUrl)
+                            {!! __('webshop::product.review_form.privacy_notice', ['link' => '<a href="' . e($wsReviewPrivacyUrl) . '" target="_blank" rel="noopener">' . e(__('webshop::product.review_form.privacy_notice_link')) . '</a>']) !!}
+                        @endif
+                    </p>
                 </div>
                 <div class="modal-footer">
                     {{-- A core modáljainak gomb-készlete (`primary-btn btn-main-color`), hogy a gomb

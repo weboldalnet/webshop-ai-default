@@ -72,7 +72,8 @@
                     $tosLink = $wsSzoveg($ws['site_checkout_tos_url'] ?? null, $wsSzoveg($ws['site_checkout_tos_path'] ?? null, ''));
 
                     $privLabel = $wsSzoveg($ws['site_checkout_privacy_label'] ?? null, __('webshop::checkout.summary.privacy_default'));
-                    $privLink = $wsSzoveg($ws['site_checkout_privacy_url'] ?? null, $wsSzoveg($ws['site_checkout_privacy_path'] ?? null, ''));
+                    // a webshop beállítása, ennek híján a core Beállítások › Dokumentumok közé feltöltött tájékoztató
+                    $privLink = (string) \Weboldalnet\WebshopAiDefault\Services\Webshop\WebshopLegalInfoService::privacyUrl();
                 @endphp
 
                 <div class="d-flex flex-column">
